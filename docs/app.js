@@ -17,10 +17,7 @@ const SEQ = {
 const METRICS = { revenue: { name: 'Revenue', dec: 0 }, count: { name: 'Transactions', dec: 0 }, units: { name: 'Units sold', dec: 0 }, aov: { name: 'Average purchase', dec: 2 } };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TABS = ['overview', 'explore', 'compare', 'customers', 'whatif', 'transactions'];
-const FACES = [[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [3, 2, 6], [3, 6, 7], [0, 3, 7], [0, 7, 4], [1, 2, 6], [1, 6, 5]];
 const HAS_GL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } })();
-const HERO_CAM = { eye: { x: 1.25, y: -1.85, z: 1.0 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.1 } };
-const heroCam = () => innerWidth < 760 ? { ...HERO_CAM, eye: { x: HERO_CAM.eye.x * .78, y: HERO_CAM.eye.y * .78, z: HERO_CAM.eye.z * .8 } } : HERO_CAM;
 const CAMS = {
   iso: { eye: { x: 1.3, y: 1.3, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: 0 } },
   top: { eye: { x: 0, y: 0.001, z: 2.5 }, up: { x: 0, y: 1, z: 0 }, center: { x: 0, y: 0, z: 0 } },
@@ -137,10 +134,10 @@ function rotateBy(id, deg, tilt = 0) {
   const r = Math.hypot(c.eye.x, c.eye.y), th = Math.atan2(c.eye.y, c.eye.x) + deg * Math.PI / 180;
   flyTo(id, { ...c, eye: { x: r * Math.cos(th), y: r * Math.sin(th), z: Math.max(.15, Math.min(2.4, c.eye.z + tilt)) } }, 450);
 }
-const spins = {}, visible = { skyline: true };
+const spins = {}, visible = {};
 function setSpin(id, on) {
   cancelAnimationFrame(spins[id]); delete spins[id];
-  const btn = id === 'skyline' ? $('spinBtn') : $('cloudSpin');
+  const btn = $('cloudSpin');
   if (btn) btn.setAttribute('aria-pressed', String(!!on));
   if (!on || !plotlyReady || !HAS_GL || SNAPSHOT) return;
   let last = 0, busy = false;
@@ -156,23 +153,10 @@ function setSpin(id, on) {
   };
   spins[id] = requestAnimationFrame(tick);
 }
-function towerTrace(name, col, cells, j, textFor) {
-  const t = { type: 'mesh3d', name, x: [], y: [], z: [], i: [], j: [], k: [], text: [], color: col, flatshading: true, hoverinfo: 'text', showscale: false,
-    lighting: { ambient: .62, diffuse: .8, specular: .18, roughness: .7, fresnel: .1 }, lightposition: { x: -1e4, y: -2e4, z: 3e4 } };
-  cells.forEach((v, i) => {
-    if (!v) return;
-    const n = t.x.length, w = .34, d = .3;
-    t.x.push(i - w, i + w, i + w, i - w, i - w, i + w, i + w, i - w);
-    t.y.push(j - d, j - d, j + d, j + d, j - d, j - d, j + d, j + d);
-    t.z.push(0, 0, 0, 0, v, v, v, v);
-    const tip = textFor(i, v); for (let q = 0; q < 8; q++) t.text.push(tip);
-    FACES.forEach(f => { t.i.push(n + f[0]); t.j.push(n + f[1]); t.k.push(n + f[2]); });
-  });
-  return t;
-}
 
-/* ================= HERO: the 3D revenue skyline ================= */
-const HERO = { ms: [], cats: [], cells: {}, spots: [], active: null, wired: false };
+/* ================= HERO: the 3D revenue skyline (Three.js scene lives in hero3d.js) ================= */
+const HERO = { ms: [], cats: [], cells: {}, spots: [], story: [], active: null, activeIndex: null, scene: null, mode: null };
+const H3 = () => HERO.scene;
 function heroData() {
   const rows = window.RETAIL_DATA, ms = [...new Set(rows.map(r => r.date.slice(0, 7)))].sort().filter(m => m <= '2023-12');
   const cats = KNOWN.filter(c => rows.some(r => r.category === c)), inRange = rows.filter(r => r.date.slice(0, 7) <= '2023-12');
@@ -180,78 +164,139 @@ function heroData() {
   const totals = ms.map((m, i) => cats.reduce((s, c) => s + cells[c][i].revenue, 0)), s = R.stats(inRange);
   Object.assign(HERO, { ms, cats, cells, totals, stats: s });
   const peak = cats.flatMap((c, j) => ms.map((m, i) => ({ c, j, i, v: cells[c][i].revenue }))).sort((a, b) => b.v - a.v)[0];
-  const best = totals.indexOf(Math.max(...totals)), worst = totals.indexOf(Math.min(...totals));
+  const best = totals.indexOf(Math.max(...totals)), worst = totals.indexOf(Math.min(...totals)), last = ms.length - 1;
   const catRev = cats.map(c => ({ c, v: cells[c].reduce((t, x) => t + x.revenue, 0) })).sort((a, b) => b.v - a.v), top = catRev[0], topJ = cats.indexOf(top.c);
   const high = R.stats(inRange.filter(r => r.price >= 300)), mid = (ms.length - 1) / 2, avg = s.revenue / ms.length;
-  const maxIn = i => Math.max(...cats.map(c => cells[c][i].revenue));
-  const camToward = (i, j) => { const th = -Math.PI / 2 + (i - mid) / ms.length * 1.1; return { eye: { x: 1.7 * Math.cos(th) + .15 * (j - 1), y: 1.7 * Math.sin(th), z: .9 }, up: { x: 0, y: 0, z: 1 }, center: { x: (i - mid) / ms.length * .5, y: 0, z: -.1 } }; };
+  const tallest = i => cats.map((c, j) => [j, cells[c][i].revenue]).sort((a, b) => b[1] - a[1])[0][0];
+  const month = i => cats.map((_, j) => [i, j]), row = j => ms.map((_, i) => [i, j]);
+  const near = (i, j, extra = {}) => ({ i, j, theta: .38 + (i - mid) / ms.length * .8, phi: .98, radius: j == null ? 13.5 : 11.5, y: 1.6, ...extra });
+  const HOME = { theta: .62, phi: 1.04, radius: 20, i: null, j: null, y: 1.5 };
+  const tag = (title, value) => ({ html: `<b>${esc(title)}</b><span>${esc(value)}</span>` });
   HERO.spots = [
-    { title: 'Peak tower', sub: `${peak.c} · ${short(ms[peak.i])}`, c: color(peak.c), i: peak.i, j: peak.j, z: peak.v,
-      h: `${peak.c} in ${longLabel(ms[peak.i])}`, p: `The single biggest category-month of the year: ${fmt(cells[peak.c][peak.i].count)} transactions averaging ${fmt(cells[peak.c][peak.i].aov)} each.`, big: fmt(peak.v), bigSub: 'revenue', cam: camToward(peak.i, peak.j) },
-    { title: 'Best month', sub: longLabel(ms[best]), c: css('--accent'), i: best, j: (cats.length - 1) / 2, z: maxIn(best),
-      h: `${longLabel(ms[best])} sold the most`, p: `${fmt((totals[best] / avg - 1) * 100, 0)}% above the monthly average of ${fmt(avg)} across all three categories.`, big: fmt(totals[best]), bigSub: 'total revenue', cam: camToward(best, 1) },
-    { title: 'Slowest month', sub: longLabel(ms[worst]), c: css('--neutral'), i: worst, j: (cats.length - 1) / 2, z: maxIn(worst),
-      h: `${longLabel(ms[worst])} was the quietest`, p: `${fmt((1 - totals[worst] / avg) * 100, 0)}% below the monthly average. Open Compare months to see whether fewer sales or smaller baskets caused the dip.`, big: fmt(totals[worst]), bigSub: 'total revenue', cam: camToward(worst, 1), action: { label: 'Compare this month', tab: 'compare', A: Math.max(0, worst - 1), B: worst } },
-    { title: 'Top category', sub: top.c, c: color(top.c), i: mid, j: topJ, z: Math.max(...cells[top.c].map(x => x.revenue)),
-      h: `${top.c} leads, just`, p: `${fmt(top.v / s.revenue * 100, 1)}% of revenue. The three categories are within a few points of each other, so no single line dominates.`, big: fmt(top.v), bigSub: 'revenue in 2023', cam: { eye: { x: 2.0, y: -.55 + .45 * (topJ - 1), z: .75 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -.1 } } },
-    { title: 'Price drives revenue', sub: `${fmt(high.revenue / s.revenue * 100, 0)}% from 300+ items`, c: css('--accent'), i: null,
-      h: 'Expensive items carry the year', p: `Items priced 300 or 500 are ${fmt(high.count / s.count * 100, 0)}% of transactions but ${fmt(high.revenue / s.revenue * 100, 0)}% of revenue. That is why towers jump between months: a few big baskets move the total.`, big: fmt(high.revenue / s.revenue * 100, 0) + '%', bigSub: 'of revenue', cam: HERO_CAM, action: { label: 'See price tiers', tab: 'customers' } },
+    { title: 'Peak tower', sub: `${peak.c} · ${short(ms[peak.i])}`, c: color(peak.c), view: near(peak.i, peak.j), focus: [[peak.i, peak.j]], ann: { i: peak.i, j: peak.j, ...tag('Peak tower', fmt(peak.v)) },
+      h: `${peak.c} in ${longLabel(ms[peak.i])}`, p: `The single biggest category-month of the year: ${fmt(cells[peak.c][peak.i].count)} transactions averaging ${fmt(cells[peak.c][peak.i].aov)} each.`, big: fmt(peak.v), bigSub: 'revenue' },
+    { title: 'Best month', sub: longLabel(ms[best]), c: css('--accent'), view: near(best, null), focus: month(best), ann: { i: best, j: tallest(best), ...tag(longLabel(ms[best]), fmt(totals[best]) + ' total') },
+      h: `${longLabel(ms[best])} sold the most`, p: `${fmt((totals[best] / avg - 1) * 100, 0)}% above the monthly average of ${fmt(avg)} across all three categories.`, big: fmt(totals[best]), bigSub: 'total revenue' },
+    { title: 'Slowest month', sub: longLabel(ms[worst]), c: css('--neutral'), view: near(worst, null), focus: month(worst), ann: { i: worst, j: tallest(worst), ...tag(longLabel(ms[worst]), fmt(totals[worst]) + ' total') },
+      h: `${longLabel(ms[worst])} was the quietest`, p: `${fmt((1 - totals[worst] / avg) * 100, 0)}% below the monthly average. Open Compare months to see whether fewer sales or smaller baskets caused the dip.`, big: fmt(totals[worst]), bigSub: 'total revenue', action: { label: 'Compare this month', tab: 'compare', A: Math.max(0, worst - 1), B: worst } },
+    { title: 'Top category', sub: top.c, c: color(top.c), view: { i: null, j: topJ, theta: 1.42, phi: .96, radius: 17, y: 1.5 }, focus: row(topJ), ann: { i: cells[top.c].map(x => x.revenue).indexOf(Math.max(...cells[top.c].map(x => x.revenue))), j: topJ, ...tag(top.c, fmt(top.v / s.revenue * 100, 1) + '% of revenue') },
+      h: `${top.c} leads, just`, p: `${fmt(top.v / s.revenue * 100, 1)}% of revenue. The three categories are within a few points of each other, so no single line dominates.`, big: fmt(top.v), bigSub: 'revenue in 2023' },
+    { title: 'Price drives revenue', sub: `${fmt(high.revenue / s.revenue * 100, 0)}% from 300+ items`, c: css('--accent'), view: HOME, focus: null, ann: null,
+      h: 'Expensive items carry the year', p: `Items priced 300 or 500 are ${fmt(high.count / s.count * 100, 0)}% of transactions but ${fmt(high.revenue / s.revenue * 100, 0)}% of revenue. That is why towers jump between months: a few big baskets move the total.`, big: fmt(high.revenue / s.revenue * 100, 0) + '%', bigSub: 'of revenue', action: { label: 'See price tiers', tab: 'customers' } },
+  ];
+  const reb = Math.min(last, worst + 1), pct = (a, b) => fmt((a / b - 1) * 100, 0);
+  HERO.story = [
+    { title: '2023 at a glance', p: `${fmt(s.count)} transactions brought in ${fmt(s.revenue)} across ${cats.length} categories. Each tower is one category in one month; taller means more revenue.`, big: kfmt(s.revenue), bigSub: 'revenue in 2023', view: HOME, focus: null, c: css('--accent') },
+    { title: 'The year opens', p: `January brings in ${fmt(totals[0])}, ${totals[0] >= avg ? 'above' : 'below'} the monthly average of ${fmt(avg)}.`, big: fmt(totals[0]), bigSub: longLabel(ms[0]), view: near(0, null), focus: month(0), ann: { i: 0, j: tallest(0), ...tag(longLabel(ms[0]), fmt(totals[0])) }, c: css('--accent') },
+    ...HERO.spots.slice(0, 3).map(sp => ({ title: sp.h, p: sp.p, big: sp.big, bigSub: sp.bigSub, view: sp.view, focus: sp.focus, ann: sp.ann, c: sp.c })),
+    ...(reb !== worst ? [{ title: `${longLabel(ms[reb])} bounces back`, p: `Revenue recovers to ${fmt(totals[reb])}, up ${pct(totals[reb], totals[worst])}% on ${longLabel(ms[worst])}.`, big: '+' + pct(totals[reb], totals[worst]) + '%', bigSub: 'month on month', view: near(reb, null), focus: month(reb), ann: { i: reb, j: tallest(reb), ...tag(longLabel(ms[reb]), fmt(totals[reb])) }, c: css('--accent') }] : []),
+    { title: 'The year closes', p: `${longLabel(ms[last])} finishes on ${fmt(totals[last])}.`, big: fmt(totals[last]), bigSub: longLabel(ms[last]), view: near(last, null), focus: month(last), ann: { i: last, j: tallest(last), ...tag(longLabel(ms[last]), fmt(totals[last])) }, c: css('--accent') },
+    { title: 'Neck and neck', p: catRev.map(x => `${x.c} ${fmt(x.v / s.revenue * 100, 1)}%`).join(' · ') + '. No category runs away with the year.', big: top.c, bigSub: 'leads by a whisker', view: { i: null, j: null, theta: 1.5, phi: .92, radius: 18, y: 1.5 }, focus: null, c: color(top.c) },
+    { title: 'Now explore it yourself', p: 'Open the dashboard to filter by month, category, gender and age, compare any two months, and test what-if scenarios.', big: '6', bigSub: 'interactive views', view: HOME, focus: null, c: css('--accent'), action: { label: 'Explore the dashboard', href: '#app' } },
   ];
   $('heroFacts').innerHTML = `<div><b>${kfmt(s.revenue)}</b><span>revenue in 2023</span></div><div><b>${fmt(s.count)}</b><span>transactions</span></div><div><b>${cats.length}</b><span>categories</span></div><div><b>${ms.length}</b><span>months</span></div>`;
   $('spots').innerHTML = HERO.spots.map((s, k) => `<button class="spot" type="button" data-spot="${k}" aria-pressed="false"><span class="num">${k + 1}</span><span><small>${esc(s.title)}</small><b>${esc(s.sub)}</b></span></button>`).join('');
 }
 function spotCard(s) {
   const card = $('spotCard');
-  card.innerHTML = `<span class="swatch" style="--c:${s.c}"></span><div><h3>${esc(s.h)}</h3><p>${esc(s.p)}</p>${s.action ? `<p style="margin-top:8px"><button class="btn sm" type="button" data-spot-action>${esc(s.action.label)} →</button></p>` : ''}</div><div class="big">${esc(s.big)}<small>${esc(s.bigSub)}</small></div>`;
+  const act = s.action ? (s.action.href ? `<p style="margin-top:8px"><a class="btn sm primary" href="${s.action.href}" data-spot-action>${esc(s.action.label)} →</a></p>` : `<p style="margin-top:8px"><button class="btn sm" type="button" data-spot-action>${esc(s.action.label)} →</button></p>`) : '';
+  card.innerHTML = `<span class="swatch" style="--c:${s.c}"></span><div><h3>${esc(s.h || s.title)}</h3><p>${esc(s.p)}</p>${act}</div><div class="big">${esc(s.big)}<small>${esc(s.bigSub)}</small></div>`;
   card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
 }
+function showOnScene(s, fly = true) {
+  const sc = H3(); if (!sc) return;
+  sc.highlight(s.focus || null); sc.annotate(s.ann || null);
+  if (fly) { sc.setSpin(false); syncSpin(); sc.view(s.view || sc.home, 1200); }
+}
 function selectSpot(k, fly = true) {
+  if (HERO.mode) stopHeroModes();
   const s = HERO.spots[k]; HERO.active = s; HERO.activeIndex = k;
   document.querySelectorAll('[data-spot]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.spot === k)));
-  spotCard(s);
-  if (plotlyReady && HAS_GL && $('skyline')._fullLayout) {
-    Plotly.relayout('skyline', { 'scene.annotations': heroAnnotations() });
-    if (fly) { setSpin('skyline', false); flyTo('skyline', s.cam, 800); }
-  }
+  spotCard(s); showOnScene(s, fly);
 }
 function selectTower(i, j) {
   const c = HERO.cats[j], m = HERO.ms[i]; if (!c || !m) return;
+  if (HERO.mode) stopHeroModes();
   HERO.activeIndex = null;
   const st = HERO.cells[c][i], catTotal = HERO.cells[c].reduce((t, x) => t + x.revenue, 0);
-  HERO.active = { c: color(c), i, j, z: st.revenue, h: `${c} · ${longLabel(m)}`, p: `${fmt(st.count)} transactions, ${fmt(st.units)} units, average purchase ${fmt(st.aov)}. ${fmt(st.revenue / catTotal * 100, 1)}% of ${c}'s year.`, big: fmt(st.revenue), bigSub: 'revenue' };
+  HERO.active = { c: color(c), h: `${c} · ${longLabel(m)}`, p: `${fmt(st.count)} transactions, ${fmt(st.units)} units, average purchase ${fmt(st.aov)}. ${fmt(st.revenue / catTotal * 100, 1)}% of ${c}'s year.`, big: fmt(st.revenue), bigSub: 'revenue',
+    focus: [[i, j]], ann: { i, j, html: `<b>${esc(c)} · ${esc(short(m))}</b><span>${fmt(st.revenue)}</span>` } };
   document.querySelectorAll('[data-spot]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  spotCard(HERO.active);
-  Plotly.relayout('skyline', { 'scene.annotations': heroAnnotations() });
+  spotCard(HERO.active); showOnScene(HERO.active, false);
 }
-function heroAnnotations() {
-  const s = HERO.active; if (!s || s.i == null) return [];
-  return [{ x: s.i, y: s.j, z: s.z, text: `<b>${esc(s.h.length > 34 ? s.title || s.h : s.h)}</b>`, showarrow: true, arrowhead: 0, arrowwidth: 1.5, arrowcolor: css('--text'), ax: 0, ay: -46,
-    font: { color: css('--text'), size: 12, family: css('--font') }, bgcolor: css('--surface-solid'), bordercolor: s.c, borderwidth: 1.5, borderpad: 6 }];
+function syncSpin() { const sc = H3(); $('spinBtn').setAttribute('aria-pressed', String(!!(sc && sc.spinning))); }
+
+/* ---------- Story tour ---------- */
+const STORY = { i: 0, timer: null, paused: false, dwell: 5200 };
+function storyUI() {
+  const bar = $('storyBar'), n = HERO.story.length;
+  $('storyProgress').innerHTML = HERO.story.map((_, k) => `<span class="${k < STORY.i ? 'done' : k === STORY.i ? 'now' : ''}" style="--d:${STORY.dwell}ms"></span>`).join('');
+  bar.classList.toggle('paused', STORY.paused);
+  $('storyCount').textContent = (STORY.i + 1) + ' / ' + n;
+  $('storyPause').textContent = STORY.paused ? '▶ Play' : '❚❚ Pause';
+  $('storyPause').setAttribute('aria-label', STORY.paused ? 'Resume story' : 'Pause story');
+  $('storyPrev').disabled = STORY.i === 0; $('storyNext').textContent = STORY.i === n - 1 ? 'Finish' : 'Next ›';
 }
-function heroScene() {
-  if (!plotlyReady) return;
-  if (!HAS_GL) { $('sceneStatus').textContent = 'Static preview · 3D is unavailable in this browser'; document.querySelector('.scene-cue').hidden = true; return; }
-  const H = HERO, traces = H.cats.map((c, j) => towerTrace(c, color(c), H.cells[c].map(x => x.revenue), j,
-    (i, v) => `<b>${esc(c)}</b> · ${label(H.ms[i])}<br>Revenue: ${fmt(v)}<br>${fmt(H.cells[c][i].count)} transactions`));
-  const p = Plotly.react('skyline', traces, {
-    ...base, margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: false,
-    scene: {
-      xaxis: axis3('', { tickvals: H.ms.map((_, i) => i), ticktext: H.ms.map(short), range: [-.7, H.ms.length - .3] }),
-      yaxis: axis3('', { tickvals: H.cats.map((_, j) => j), ticktext: H.cats, range: [-.6, H.cats.length - .4] }),
-      zaxis: axis3('Revenue', { tickformat: ',~s', rangemode: 'tozero' }),
-      aspectmode: 'manual', aspectratio: { x: 1.9, y: .8, z: .7 }, camera: getCam('skyline') || heroCam(), bgcolor: 'rgba(0,0,0,0)',
-      annotations: heroAnnotations(),
-    },
-  }, { ...config, displayModeBar: false, scrollZoom: false });
-  p.then(() => {
-    $('scene').classList.add('ready');
-    if (!HERO.wired) {
-      HERO.wired = true;
-      $('skyline').on('plotly_click', e => { const pt = e.points && e.points[0]; if (pt) selectTower(Math.round(pt.x), Math.round(pt.y)); });
-      if (!SNAPSHOT && !reduceMotion && $('spinBtn').getAttribute('aria-pressed') === 'true') setSpin('skyline', true);
-      if (SNAPSHOT) document.body.dataset.ready = '1';
-    }
-  });
+function storyGo(k) {
+  clearTimeout(STORY.timer);
+  const n = HERO.story.length; if (k >= n) return stopHeroModes();
+  STORY.i = Math.max(0, k); const s = HERO.story[STORY.i];
+  spotCard(s); showOnScene(s, true); storyUI();
+  if (!STORY.paused) STORY.timer = setTimeout(() => storyGo(STORY.i + 1), STORY.dwell + 600);
+}
+function playStory() {
+  stopHeroModes(); HERO.mode = 'story'; STORY.paused = false;
+  document.querySelectorAll('[data-spot]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  $('scene').classList.add('touched', 'in-story'); $('storyBar').hidden = false; $('storyBtn').setAttribute('aria-pressed', 'true');
+  storyGo(0); $('storyPause').focus({ preventScroll: true });
+}
+function pauseStory(p = !STORY.paused) { STORY.paused = p; clearTimeout(STORY.timer); if (!p) STORY.timer = setTimeout(() => storyGo(STORY.i + 1), STORY.dwell); storyUI(); }
+
+/* ---------- Time-lapse ---------- */
+let LAPSE = null;
+function playTimelapse() {
+  const sc = H3(); if (!sc) return;
+  stopHeroModes(); HERO.mode = 'lapse'; $('lapseBtn').setAttribute('aria-pressed', 'true'); $('lapseBtn').textContent = '■ Stop';
+  $('scene').classList.add('touched'); sc.highlight(null); sc.annotate(null); sc.setSpin(false); syncSpin(); sc.view({ ...sc.home, theta: .3 }, 900);
+  let run = 0; const counter = $('sceneCounter'); counter.hidden = false;
+  LAPSE = sc.timelapse(k => {
+    run += HERO.totals[k];
+    counter.innerHTML = `<small>${esc(longLabel(HERO.ms[k]))}</small><b>${fmt(run)}</b><span>revenue so far</span>`;
+    counter.classList.remove('tick'); void counter.offsetWidth; counter.classList.add('tick');
+  }, reduceMotion ? 400 : 650);
+  LAPSE.done.then(ok => { if (!ok || HERO.mode !== 'lapse') return; HERO.mode = null; LAPSE = null; resetLapseBtn();
+    spotCard({ c: css('--accent'), h: 'The full year, built month by month', p: (() => { const t = HERO.totals, hi = t.indexOf(Math.max(...t)), lo = t.indexOf(Math.min(...t)); return `${HERO.ms.length} months, ${fmt(HERO.stats.count)} transactions. ${longLabel(HERO.ms[hi])} is the tallest step and ${longLabel(HERO.ms[lo])} the shortest.`; })(), big: fmt(HERO.stats.revenue), bigSub: 'revenue in 2023' });
+    setTimeout(() => { if (!HERO.mode) counter.hidden = true; }, 2500); });
+}
+function resetLapseBtn() { $('lapseBtn').setAttribute('aria-pressed', 'false'); $('lapseBtn').textContent = '◷ Time-lapse'; }
+function stopHeroModes() {
+  if (HERO.mode === 'story') { clearTimeout(STORY.timer); $('storyBar').hidden = true; $('scene').classList.remove('in-story'); $('storyBtn').setAttribute('aria-pressed', 'false'); const sc = H3(); if (sc) { sc.highlight(null); sc.annotate(null); } }
+  if (HERO.mode === 'lapse' && LAPSE) { LAPSE.cancel(); LAPSE = null; $('sceneCounter').hidden = true; resetLapseBtn(); }
+  HERO.mode = null;
+}
+
+/* ---------- Loading the Three.js scene ---------- */
+function loadHero() {
+  if (!HAS_GL) { $('sceneStatus').textContent = 'Static preview · 3D is unavailable in this browser'; $('sceneStatus').hidden = false; document.querySelector('.scene-cue').hidden = true; document.querySelectorAll('.scene-controls,.scene-actions').forEach(e => e.hidden = true); return; }
+  import('./hero3d.js').then(mod => {
+    const H = HERO;
+    HERO.scene = mod.createHero({
+      mount: $('skyline'), overlay: $('sceneOverlay'), months: H.ms, monthLabels: H.ms.map(short), cats: H.cats,
+      values: H.cats.map(c => H.cells[c].map(x => x.revenue)), colors: COLORS, theme: theme(), reduceMotion, snapshot: SNAPSHOT,
+      tipFor: (i, j) => { const c = H.cats[j], st = H.cells[c][i]; return `<b>${esc(c)}</b> · ${esc(label(H.ms[i]))}<br>Revenue <b>${fmt(st.revenue)}</b><br>${fmt(st.count)} transactions`; },
+      onPick: (i, j) => selectTower(i, j),
+      onInteract: () => { $('scene').classList.add('touched'); if (HERO.mode === 'story') pauseStory(true); syncSpin(); },
+    });
+    syncSpin();
+    if (HERO.active) showOnScene(HERO.active, false);
+    requestAnimationFrame(() => $('scene').classList.add('ready'));
+    onHeroScroll();
+  }).catch(err => { console.warn('3D scene unavailable', err); $('sceneStatus').textContent = 'Static preview · the 3D scene could not load'; $('sceneStatus').hidden = false; });
+}
+let scrollQueued = false;
+function onHeroScroll() {
+  if (scrollQueued) return; scrollQueued = true;
+  requestAnimationFrame(() => { scrollQueued = false; const sc = H3(); if (!sc) return; const h = $('home').offsetHeight || 1; sc.setScroll(Math.max(0, Math.min(1, scrollY / (h * .85)))); });
 }
 
 /* ================= Filters & state ================= */
@@ -416,6 +461,7 @@ const DIMS = {
   price: { name: 'Unit price', get: r => r.price },
   amount: { name: 'Total amount', get: r => r.amount },
 };
+const CLOUD = { pos: null, key: '', raf: 0 };
 function explore() {
   if (!plotlyReady) return;
   if (!HAS_GL) { $('cloud').innerHTML = '<div class="no3d">3D needs WebGL, which is turned off in this browser. Every other view still works.</div>'; return; }
@@ -426,14 +472,37 @@ function explore() {
     return { type: 'scatter3d', mode: 'markers', name: c, x: rs.map(r => pt(r, 0)), y: rs.map(r => pt(r, 1)), z: rs.map(r => pt(r, 2)), customdata: rs.map(r => r.id),
       text: rs.map(r => `<b>#${esc(r.id)}</b> · ${esc(c)}<br>${r.date} · ${esc(r.gender)}, ${r.age}<br>${r.quantity} × ${fmt(r.price)} = <b>${fmt(r.amount)}</b>`), hoverinfo: 'text',
       marker: { size: rs.map(r => 3 + r.quantity * 1.5), color: color(c), opacity: .9, line: { color: surf, width: .5 } } }; });
+  // Fixed axis ranges, so points glide instead of the axes rescaling under them
+  const rng = k => { const vals = traces.flatMap(t => t[k]); if (!vals.length) return [0, 1]; const [lo, hi] = minMax(vals), pad = (hi - lo || 1) * .05; return [lo - pad, hi + pad]; };
+  const ranges = { x: rng('x'), y: rng('y'), z: rng('z') };
   const sel = S.selected && current.find(r => r.id === S.selected);
-  if (sel) traces.push({ type: 'scatter3d', mode: 'markers', name: 'Selected', showlegend: false, hoverinfo: 'skip', x: [pt(sel, 0)], y: [pt(sel, 1)], z: [pt(sel, 2)], marker: { size: 16, color: 'rgba(0,0,0,0)', line: { color: css('--text'), width: 3 }, symbol: 'circle-open' } });
-  plot('cloud', traces, { margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: true, legend: { orientation: 'h', x: 0, y: 1, font: { color: css('--muted') } }, uirevision: 'cloud',
-    scene: { xaxis: axis3(X.name, X.ticks ? X.ticks() : {}), yaxis: axis3(Y.name, Y.ticks ? Y.ticks() : {}), zaxis: axis3(Z.name, Z.ticks ? Z.ticks() : {}),
-      aspectmode: 'cube', camera: getCam('cloud') || CAMS.iso, bgcolor: 'rgba(0,0,0,0)' } }).then(() => {
-    const el = $('cloud');
+  const selTrace = sel ? [{ type: 'scatter3d', mode: 'markers', name: 'Selected', showlegend: false, hoverinfo: 'skip', x: [pt(sel, 0)], y: [pt(sel, 1)], z: [pt(sel, 2)], marker: { size: 16, color: 'rgba(0,0,0,0)', line: { color: css('--text'), width: 3 }, symbol: 'circle-open' } }] : [];
+  const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: true, legend: { orientation: 'h', x: 0, y: 1, font: { color: css('--muted') } }, uirevision: 'cloud',
+    scene: { xaxis: axis3(X.name, { ...(X.ticks ? X.ticks() : {}), range: ranges.x, autorange: false }), yaxis: axis3(Y.name, { ...(Y.ticks ? Y.ticks() : {}), range: ranges.y, autorange: false }), zaxis: axis3(Z.name, { ...(Z.ticks ? Z.ticks() : {}), range: ranges.z, autorange: false }),
+      aspectmode: 'cube', camera: getCam('cloud') || CAMS.iso, bgcolor: 'rgba(0,0,0,0)' } };
+  const key = [S.ax, S.ay, S.az, S.jitter].join('|');
+  const fly = !reduceMotion && (CLOUD.pos === null || CLOUD.key !== key);
+  const prev = CLOUD.pos, center = [(ranges.x[0] + ranges.x[1]) / 2, (ranges.y[0] + ranges.y[1]) / 2, (ranges.z[0] + ranges.z[1]) / 2];
+  CLOUD.pos = new Map(); traces.forEach(t => t.customdata.forEach((id, k) => CLOUD.pos.set(id, [t.x[k], t.y[k], t.z[k]]))); CLOUD.key = key;
+  cancelAnimationFrame(CLOUD.raf);
+  const wire = () => { const el = $('cloud');
     if (!el.dataset.wired) { el.dataset.wired = '1'; el.on('plotly_click', e => { const id = e.points[0].customdata; const r = data.find(x => x.id === id); if (r) { S.selected = id; inspect(r); explore(); } });
-      el.addEventListener('pointerdown', () => setSpin('cloud', false)); }
+      el.addEventListener('pointerdown', () => setSpin('cloud', false)); } };
+  if (!fly) { plot('cloud', [...traces, ...selTrace], layout).then(wire); if (sel) inspect(sel); return; }
+  // Particles fly from their previous positions (or burst out of the centre on first view) to the new ones
+  const from = traces.map(t => t.customdata.map((id, k) => { const p = prev && prev.get(id); if (p) return p; const s = jit(id + 'burst') * .3; return [center[0] + (ranges.x[1] - ranges.x[0]) * s, center[1] + (ranges.y[1] - ranges.y[0]) * jit(id + 'b2') * .3, center[2] + (ranges.z[1] - ranges.z[0]) * jit(id + 'b3') * .3]; }));
+  const frame = e => traces.map((t, ti) => [0, 1, 2].map(a => t.customdata.map((_, k) => from[ti][k][a] + ([t.x, t.y, t.z][a][k] - from[ti][k][a]) * e)));
+  const startTraces = traces.map((t, ti) => { const f = frame(0); return { ...t, x: f[ti][0], y: f[ti][1], z: f[ti][2] }; });
+  const idx = traces.map((_, i) => i);
+  plot('cloud', startTraces, layout).then(() => {
+    wire();
+    const t0 = performance.now(), dur = 900; let busy = false;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      if (!busy || k === 1) { busy = true; const f = frame(e); Plotly.restyle('cloud', { x: f.map(a => a[0]), y: f.map(a => a[1]), z: f.map(a => a[2]) }, idx).then(() => busy = false, () => busy = false); }
+      if (k < 1) CLOUD.raf = requestAnimationFrame(step); else plot('cloud', [...traces, ...selTrace], layout);
+    };
+    CLOUD.raf = requestAnimationFrame(step);
   });
   if (sel) inspect(sel);
 }
@@ -579,8 +648,10 @@ function setTheme(t) {
   document.querySelector('meta[name=theme-color]').content = t === 'light' ? '#eef1f6' : '#07090f';
   $('themeBtn').setAttribute('aria-label', 'Switch to ' + (t === 'light' ? 'dark' : 'light') + ' theme');
   setColors(); makeBase();
-  const k = HERO.activeIndex; heroData(); if (k != null) selectSpot(k, false);
-  heroScene(); render();
+  const k = HERO.activeIndex, mode = HERO.mode; heroData();
+  if (H3()) H3().setTheme(t, COLORS);
+  if (!mode && k != null) selectSpot(k, false);
+  render();
 }
 function exportCSV() {
   const rows = S.tab === 'transactions' ? tableRows() : S.tab === 'compare' ? rowsFor({ months: false }) : current;
@@ -613,6 +684,35 @@ document.addEventListener('pointermove', e => {
 }, { passive: true });
 document.addEventListener('pointerleave', () => resetTilt(tiltEl));
 
+
+/* ---------- Glow that follows the pointer on cards ---------- */
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.target.closest && e.target.closest('.card,.member,.pipe-step,.spot-card'); if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px'); el.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px');
+}, { passive: true });
+
+/* ---------- How we built this: pipeline tabs ---------- */
+function pipeSelect(k, focus = false) {
+  const tabs = [...document.querySelectorAll('.pipe-step')]; k = (k + tabs.length) % tabs.length;
+  tabs.forEach((t, i) => { const on = i === k; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; $('pipePanel' + i).hidden = !on; });
+  if (focus) tabs[k].focus();
+}
+function wirePipeline() {
+  const box = $('pipeline'), tabs = [...box.querySelectorAll('.pipe-step')];
+  tabs.forEach((t, i) => t.addEventListener('click', () => pipeSelect(i)));
+  box.querySelector('[role=tablist]').addEventListener('keydown', e => {
+    const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+    const k = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (k == null) return; e.preventDefault(); pipeSelect(k, true);
+  });
+  if (reduceMotion || SNAPSHOT || !('IntersectionObserver' in window)) return;
+  box.classList.add('anim');
+  const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { box.classList.add('seen'); io.disconnect(); } }, { threshold: .25 });
+  io.observe(box);
+}
+
 /* ================= Wiring ================= */
 function dual(boxId, a, b, onChange) {
   const box = $(boxId), A = $(a), B = $(b);
@@ -626,6 +726,7 @@ function dual(boxId, a, b, onChange) {
   B.addEventListener('input', () => { if (+B.value < +A.value) B.value = A.value; onChange(+A.value, +B.value); });
 }
 function wire() {
+  wirePipeline();
   dual('monthRange', 'm0', 'm1', (lo, hi) => { S.m0 = lo; S.m1 = hi; page = 0; scheduleRender(); });
   dual('ageRange', 'a0', 'a1', (lo, hi) => { S.a0 = lo; S.a1 = hi; page = 0; scheduleRender(); });
   let clickTimer = null;
@@ -641,18 +742,28 @@ function wire() {
   $('splitBtn').onclick = e => { S.split = !S.split; e.currentTarget.setAttribute('aria-pressed', String(S.split)); render(); };
   // Hero
   $('spots').addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (b) { $('scene').classList.add('touched'); selectSpot(+b.dataset.spot); } });
-  $('spotCard').addEventListener('click', e => { if (!e.target.closest('[data-spot-action]')) return; const a = HERO.active && HERO.active.action; if (!a) return;
+  $('spotCard').addEventListener('click', e => { const el = e.target.closest('[data-spot-action]'); if (!el) return;
+    const a = (HERO.mode === 'story' ? HERO.story[STORY.i] : HERO.active || {}).action; if (!a) return;
+    if (a.href) { stopHeroModes(); return; }
     if (a.A != null && !uploadedData) { S.A = a.A; S.B = a.B; S.pick = 'A'; } switchTab(a.tab, true); });
-  document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { $('scene').classList.add('touched'); setSpin('skyline', false); rotateBy('skyline', 30 * +b.dataset.rot); });
-  $('spinBtn').onclick = () => { const on = $('spinBtn').getAttribute('aria-pressed') !== 'true'; setSpin('skyline', on); $('spinBtn').setAttribute('aria-pressed', String(on)); };
-  $('resetView').onclick = () => { setSpin('skyline', false); flyTo('skyline', heroCam(), 700); };
-  $('scene').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; $('scene').classList.add('touched'); setSpin('skyline', false); });
+  const touch = () => $('scene').classList.add('touched');
+  document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { touch(); const sc = H3(); if (sc) { sc.rotate(30 * +b.dataset.rot); syncSpin(); } });
+  $('spinBtn').onclick = () => { const sc = H3(); if (sc) { sc.setSpin(!sc.spinning); syncSpin(); } };
+  $('resetView').onclick = () => { const sc = H3(); if (sc) { sc.reset(); } };
+  $('storyBtn').onclick = () => HERO.mode === 'story' ? stopHeroModes() : playStory();
+  $('lapseBtn').onclick = () => HERO.mode === 'lapse' ? (stopHeroModes(), H3() && H3().view(H3().home, 600)) : playTimelapse();
+  $('storyPrev').onclick = () => storyGo(STORY.i - 1);
+  $('storyNext').onclick = () => storyGo(STORY.i + 1);
+  $('storyPause').onclick = () => pauseStory();
+  $('storyExit').onclick = () => { stopHeroModes(); $('storyBtn').focus({ preventScroll: true }); };
   $('scene').addEventListener('keydown', e => {
+    const sc = H3(); if (!sc) return;
+    if (HERO.mode === 'story' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.closest('.storybar')) return;
     if (e.target !== $('scene')) return;
-    const map = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, .25], ArrowDown: [0, -.25] };
-    if (map[e.key]) { e.preventDefault(); $('scene').classList.add('touched'); setSpin('skyline', false); rotateBy('skyline', map[e.key][0], map[e.key][1]); }
+    const map = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, .12], ArrowDown: [0, -.12] };
+    if (map[e.key]) { e.preventDefault(); touch(); if (HERO.mode === 'story') pauseStory(true); sc.rotate(map[e.key][0], map[e.key][1]); syncSpin(); }
   });
-  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(en => visible.skyline = en.isIntersecting), { threshold: .05 }).observe($('scene'));
+  window.addEventListener('scroll', onHeroScroll, { passive: true });
   // Explorer
   const opts = Object.entries(DIMS).map(([k, d]) => `<option value="${k}">${d.name}</option>`).join('');
   ['ax', 'ay', 'az'].forEach(id => { $(id).innerHTML = opts; $(id).value = S[id]; $(id).onchange = e => { S[id] = e.target.value; explore(); }; });
@@ -694,7 +805,7 @@ function wire() {
   dz.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
   $('restore').onclick = () => { data = window.RETAIL_DATA; uploadedData = false; initDims(); S.selected = null; render(); $('uploadStatus').textContent = 'Original Kaggle dataset restored.'; };
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeDrawer(); return; }
+    if (e.key === 'Escape') { if (HERO.mode && !$('drawer').classList.contains('open')) stopHeroModes(); closeDrawer(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea,[contenteditable]') || $('help').open) return;
     if (/^[1-6]$/.test(e.key)) { switchTab(TABS[+e.key - 1], true); }
     else if (e.key === '/') { e.preventDefault(); switchTab('transactions', true); setTimeout(() => $('search').focus({ preventScroll: true }), 50); }
@@ -706,18 +817,24 @@ function wire() {
 }
 function loadPlotly() {
   const s = document.createElement('script'); s.src = 'vendor/plotly.min.js'; s.async = true;
-  s.onload = () => { plotlyReady = true; makeBase(); heroScene(); render(); };
-  s.onerror = () => { $('sceneStatus').textContent = 'Static preview · charts could not load'; };
+  s.onload = () => { plotlyReady = true; makeBase(); render(); };
+  s.onerror = () => toast('Charts could not load. Check your connection and refresh.');
   document.head.appendChild(s);
 }
 function init() {
-  if (reduceMotion) $('spinBtn').setAttribute('aria-pressed', 'false');
   $('themeBtn').setAttribute('aria-label', 'Switch to ' + (theme() === 'light' ? 'dark' : 'light') + ' theme');
   initDims(); heroData(); makeBase(); wire();
   readHash();
   selectSpot(0, false);
   switchTab(S.tab);
   window.retailReady = true;
-  if (document.readyState === 'complete') setTimeout(loadPlotly, 0); else window.addEventListener('load', () => setTimeout(loadPlotly, 0), { once: true });
+  // Essential content first, then the 3D scene, then the dashboard charts
+  // A plain #anchor link (#built, #team) lands before the dashboard has its full height, so jump again once laid out
+  const anchor = /^#[\w-]+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+  let moved = false; ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
+  const toAnchor = () => anchor && !moved && anchor.scrollIntoView({ block: 'start' });
+  if (anchor) setTimeout(toAnchor, 0);
+  const later = () => { loadHero(); setTimeout(() => { loadPlotly(); setTimeout(toAnchor, 400); }, 150); };
+  if (document.readyState === 'complete') setTimeout(later, 0); else window.addEventListener('load', () => setTimeout(later, 0), { once: true });
 }
 init();

@@ -24,14 +24,17 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 
 Retail Lens is a 3D sales explorer that runs entirely in the browser, with no server or install needed.
 
-- **3D revenue skyline (homepage)**: one tower per category per month. Drag to rotate, click a tower for its numbers, or use the numbered highlights (peak tower, best and slowest month, top category, price effect) to fly the camera to what matters.
+- **3D revenue skyline (homepage)**: a glowing Three.js skyline with one tower per category per month, with soft shadows, a reflective floor and a rise-in animation. Drag to rotate, hover for numbers, click a tower for details, or use the numbered highlights (peak tower, best and slowest month, top category, price effect) to fly the camera to what matters. As you scroll down, the skyline tilts and flattens into a heatmap.
+- **Play the story**: a guided camera tour of the year with captions. Pause it, step back and forward, or exit at any time.
+- **Time-lapse**: the towers grow month by month while a counter adds up revenue.
 - **Overview**: KPI tiles with sparklines, monthly trend (optionally split by category), category bars, category × month heatmap, day-of-week pattern and a scorecard. Click a month, bar or cell to drill in.
-- **3D explorer**: every transaction as a point in 3D space. Choose what each axis shows (age, month, weekday, units, price, total), switch camera views, and click a point to inspect it.
+- **3D explorer**: every transaction as a point in 3D space. Choose what each axis shows (age, month, weekday, units, price, total) and the points fly to their new places. Switch camera views and click a point to inspect it.
 - **Compare months**: click any two months and see the revenue change split into a transaction-count effect and an average-purchase effect.
 - **Customers**: category mix and spending by age group, price tiers, and gender by category.
 - **What-if**: sliders for price and volume per category, with a 3D revenue surface showing every combination.
 - **Transactions**: search, sort by any column, and open any record for details.
-- **Everywhere**: one filter bar (month and age sliders, category and gender toggles) drives every view; filters are saved in the link for sharing; CSV export; upload your own CSV (it never leaves your browser); light and dark themes; keyboard shortcuts (press `?`); works on phones and respects reduced-motion settings. If 3D is unavailable, a static preview is shown.
+- **How we built this**: an animated pipeline from the raw CSV to the website. Click a step to see who did it, which tools were used, and links to the notebooks.
+- **Everywhere**: one filter bar (month and age sliders, category and gender toggles) drives every view; filters are saved in the link for sharing; CSV export; upload your own CSV (it never leaves your browser); light and dark themes; keyboard shortcuts (press `?`); works on phones and respects reduced-motion settings. If 3D is unavailable, a static preview is shown. Shared links show a social preview card.
 
 ## Key findings
 
@@ -53,7 +56,7 @@ jupyter lab
 
 ## Tech
 
-Python (pandas, SQLite, SciPy, Matplotlib), SQL, JavaScript, Plotly.js (WebGL 3D), GitHub Pages.
+Python (pandas, SQLite, SciPy, Matplotlib), SQL, JavaScript, Three.js (WebGL 3D skyline), Plotly.js (charts and 3D explorer), GitHub Pages.
 
 ## Authors
 
