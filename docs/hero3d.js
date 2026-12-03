@@ -13,6 +13,24 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 
+/* A column of height 1 standing on y=0: rounded vertical edges with smooth normals, flat top.
+   Heights are animated with scale.y, which leaves the rounded corners undistorted. */
+function column(w, d, r, seg) {
+  const pts = [], hw = w / 2 - r, hd = d / 2 - r;
+  [[hw, hd, 0], [-hw, hd, 1], [-hw, -hd, 2], [hw, -hd, 3]].forEach(([cx, cz, q]) => {
+    for (let k = 0; k <= seg; k++) { const a = (q + k / seg) * Math.PI / 2; pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); }
+  });
+  const P = [], N = [], I = []; const v = (x, y, z, nx, ny, nz) => { P.push(x, y, z); N.push(nx, ny, nz); return P.length / 3 - 1; };
+  const L = pts.length;
+  const bot = pts.map(p => v(p[0], 0, p[1], p[2], 0, p[3])), top = pts.map(p => v(p[0], 1, p[1], p[2], 0, p[3]));
+  for (let k = 0; k < L; k++) { const a = k, b = (k + 1) % L; I.push(bot[a], top[b], bot[b], bot[a], top[a], top[b]); }
+  const c = v(0, 1, 0, 0, 1, 0), ring = pts.map(p => v(p[0], 1, p[1], 0, 1, 0));
+  for (let k = 0; k < L; k++) I.push(c, ring[(k + 1) % L], ring[k]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
+  g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
+
 export function createHero(opts) {
   const { mount, overlay, months, monthLabels, cats, values, reduceMotion, snapshot, onPick, onInteract, tipFor } = opts;
   let { colors, theme } = opts;
@@ -23,7 +41,9 @@ export function createHero(opts) {
   /* ---------- Renderer, scene, camera ---------- */
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!snapshot });
   const small = matchMedia('(max-width: 760px)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.75 : 2));
+  const dpr = devicePixelRatio || 1;
+  // Desktop always renders at 2x (supersampled on standard screens) for clean edges
+  renderer.setPixelRatio(small ? Math.min(Math.max(dpr, 1.5), 2) : 2);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -32,7 +52,9 @@ export function createHero(opts) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
 
-  const composer = new EffectComposer(renderer);
+  // The composer's render targets bypass the canvas's own antialiasing, so give them 4-8x MSAA
+  // and half-float precision (no jagged edges, no banding in the glow).
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 4 : 8 }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .8, .55, .2);
   composer.addPass(bloom);
@@ -41,11 +63,11 @@ export function createHero(opts) {
   /* ---------- Lights ---------- */
   const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x0b1020, .38); scene.add(hemi);
   const amb = new THREE.AmbientLight(0xffffff, .14); scene.add(amb);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.45);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.75);
   sun.position.set(-9, 17, 11); sun.castShadow = true;
-  sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10, near: 1, far: 50 });
-  sun.shadow.radius = 4; sun.shadow.bias = -.0006;
+  sun.shadow.bias = -.0002; sun.shadow.normalBias = .025;
   scene.add(sun);
   const rim = new THREE.PointLight(0x4aa3ff, 40, 40, 1.6); rim.position.set(0, 7, -9); scene.add(rim);
 
@@ -55,13 +77,17 @@ export function createHero(opts) {
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.001; scene.add(floor);
   let grid = new THREE.GridHelper(70, 56, 0x2a3a5c, 0x18223a);
   grid.material.transparent = true; grid.material.opacity = .55; grid.position.y = .002; scene.add(grid);
+  // A soft pool of light under the skyline (additive, so it tints the floor without blurring anything)
+  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(34, 20), new THREE.MeshBasicMaterial({ map: poolTex, color: 0x2a64c8, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = .003; scene.add(pool);
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .5 }));
   shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = .004; shadowCatcher.receiveShadow = true; scene.add(shadowCatcher);
 
   /* ---------- Towers ---------- */
-  const geo = new THREE.BoxGeometry(W, 1, D); geo.translate(0, .5, 0);
-  const edgeGeo = new THREE.EdgesGeometry(geo);
-  const capGeo = new THREE.PlaneGeometry(W * .92, D * .92); capGeo.rotateX(-Math.PI / 2);
+  const geo = column(W, D, .09, 8);
   const towers = [], meshes = [];
   const heat = new THREE.Color(), tmp = new THREE.Color();
   const HEAT = [[0, '#0e2a5c'], [.35, '#1757ac'], [.65, '#338ced'], [1, '#cce3fd']].map(([s, c]) => [s, new THREE.Color(c)]);
@@ -69,15 +95,11 @@ export function createHero(opts) {
   cats.forEach((c, j) => months.forEach((mo, i) => {
     const v = values[j][i] || 0, col = new THREE.Color(colors[c]);
     const g = new THREE.Group(); g.position.copy(base(i, j)); scene.add(g);
-    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .16, metalness: .1, roughness: .45 });
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .16, metalness: .05, roughness: .55 });
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.userData = { i, j }; g.add(mesh);
-    const edges = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2 }));
-    mesh.add(edges);
-    const cap = new THREE.Mesh(capGeo, new THREE.MeshBasicMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), .35), transparent: true, opacity: .9 }));
-    g.add(cap);
     const mirror = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .14, depthWrite: false }));
     mirror.position.y = -.004; g.add(mirror);
-    const t = { i, j, c, v, g, mesh, mat, edges, cap, mirror, base: col.clone(), h: 0, target: v / max * H, start: 0, glow: .16 };
+    const t = { i, j, c, v, g, mesh, mat, mirror, base: col.clone(), h: 0, target: v / max * H, start: 0, glow: .2, dk: 1 };
     towers.push(t); meshes.push(mesh);
   }));
   const T = (i, j) => towers.find(t => t.i === i && t.j === j);
@@ -155,18 +177,19 @@ export function createHero(opts) {
     theme = t; if (cols) colors = cols;
     const light = t === 'light';
     if (scene.background) scene.background.dispose();
-    scene.background = light ? bgTexture('#ffffff', '#dde4ef') : bgTexture('#18264a', '#070a12');
+    scene.background = light ? bgTexture('#ffffff', '#dde4ef') : bgTexture('#2c4a88', '#070a14');
     scene.fog = new THREE.Fog(light ? '#dde4ef' : '#070a12', 26, 52);
     floorMat.color.set(light ? '#e6ebf3' : '#0a0f1d'); floorMat.metalness = light ? .25 : .55; floorMat.opacity = light ? .9 : .86;
     scene.remove(grid); grid.geometry.dispose();
     grid = new THREE.GridHelper(70, 56, light ? 0xb5c0d2 : 0x2a3a5c, light ? 0xd0d8e5 : 0x18223a);
     grid.material.transparent = true; grid.material.opacity = light ? .8 : .55; grid.position.y = .002; scene.add(grid);
-    hemi.intensity = light ? .9 : .55; amb.intensity = light ? .55 : .25; rim.intensity = light ? 8 : 40;
+    hemi.intensity = light ? .9 : .55; amb.intensity = light ? .55 : .25; rim.intensity = light ? 6 : 18;
     shadowCatcher.material.opacity = light ? .22 : .5;
-    bloom.strength = light ? .2 : .8; bloom.threshold = light ? .9 : .3; bloom.radius = .55;
+    pool.material.color.set(light ? '#9cc3f5' : '#2a64c8'); pool.material.opacity = light ? .18 : .5;
+    scene.fog.color.set(light ? '#dde4ef' : '#0a1122');
+    bloom.strength = light ? .15 : .6; bloom.threshold = light ? .92 : .38; bloom.radius = .45;
     renderer.toneMappingExposure = light ? 1.0 : .95;
-    towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base);
-      tw.cap.material.color.copy(tw.base).lerp(new THREE.Color('#ffffff'), light ? .15 : .35); tw.edges.material.color.set(light ? '#0f1a2e' : '#ffffff'); tw.edges.material.opacity = light ? .12 : .2; });
+    towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base); });
     overlay.classList.toggle('light', light);
   }
   setTheme(theme);
@@ -179,7 +202,7 @@ export function createHero(opts) {
   let visible = true;
   function resize() {
     const w = mount.clientWidth || 1, h = mount.clientHeight || 1;
-    renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w / 2, h / 2);
+    renderer.setSize(w, h, false); composer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(mount); resize();
@@ -210,13 +233,14 @@ export function createHero(opts) {
       const goal = active && now >= tw.start ? tw.target : 0;
       tw.h += (goal - tw.h) * (reduceMotion || snapshot ? 1 : Math.min(1, dt * 7));
       const hh = Math.max(.001, lerp(tw.h, Math.max(.05, tw.target * .015), fl));
-      tw.mesh.scale.y = hh; tw.mirror.scale.y = -hh; tw.cap.position.y = hh + .003; tw.cap.visible = hh > .02;
+      tw.mesh.scale.y = hh; tw.mirror.scale.y = -hh;
       const key = tw.i + ':' + tw.j, isHover = hover && hover.i === tw.i && hover.j === tw.j;
-      const want = (hl ? (hl.has(key) ? 1.1 : .1) : .26) + (isHover ? .55 : 0);
+      const want = (hl ? (hl.has(key) ? .45 : .14) : .24) + (isHover ? .3 : 0);
       tw.glow += (want - tw.glow) * Math.min(1, dt * 8);
       tw.mat.emissiveIntensity = tw.glow;
-      if (fl > .001) { tmp.copy(tw.base).lerp(heatAt(tw.v / max), fl); tw.mat.color.copy(tmp); tw.mat.emissive.copy(tmp); } else if (!tw.mat.color.equals(tw.base)) { tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); }
-      const dim = hl && !hl.has(key) ? .35 : 1; tw.mat.opacity = 1; tw.edges.material.opacity = (theme === 'light' ? .12 : .2) * dim; tw.cap.material.opacity = .9 * dim; tw.mirror.material.opacity = .14 * dim;
+      const dim = hl && !hl.has(key) ? .35 : 1; tw.dk += ((hl && !hl.has(key) ? .82 : 1) - tw.dk) * Math.min(1, dt * 8);
+      tmp.copy(tw.base); if (fl > .001) tmp.lerp(heatAt(tw.v / max), fl);
+      tw.mat.emissive.copy(tmp); tw.mat.color.copy(tmp).multiplyScalar(tw.dk); tw.mirror.material.opacity = .14 * dim;
     }
     // Labels
     const w = mount.clientWidth, h = mount.clientHeight;
