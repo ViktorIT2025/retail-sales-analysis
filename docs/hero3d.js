@@ -44,6 +44,8 @@ export function createHero(opts) {
   const dpr = devicePixelRatio || 1;
   // Desktop renders at 2x or the screen's own density, whichever is higher (up to 3x), for clean edges
   renderer.setPixelRatio(small ? Math.min(Math.max(dpr, 1.5), 2) : Math.min(Math.max(dpr, 2), 3));
+  // Never adapt below 1.5x on desktop: under that, thin tower edges start to look jagged
+  const minPR = small ? 1 : 1.5;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -75,8 +77,29 @@ export function createHero(opts) {
   const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b1020, metalness: .55, roughness: .38, transparent: true, opacity: .86 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), floorMat);
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.001; scene.add(floor);
-  let grid = new THREE.GridHelper(70, 56, 0x2a3a5c, 0x18223a);
-  grid.material.transparent = true; grid.material.opacity = .55; grid.position.y = .002; scene.add(grid);
+  // Floor grid drawn per pixel (not as 1px GL lines): lines are anti-aliased with screen-space derivatives and fade out
+  // before they get thinner than a pixel, so there are no staircases or moiré at low angles or far away
+  const gridMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uCell: { value: 70 / 56 }, uLine: { value: new THREE.Color(0x18223a) }, uAxis: { value: new THREE.Color(0x2a3a5c) }, uOpacity: { value: .55 }, uFade: { value: new THREE.Vector2(16, 34) } },
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uCell; uniform vec3 uLine; uniform vec3 uAxis; uniform float uOpacity; uniform vec2 uFade; varying vec3 vW;
+      void main() {
+        vec2 c = vW.xz / uCell, d = max(fwidth(c), vec2(1e-5));
+        vec2 g = abs(fract(c - 0.5) - 0.5) / (d * 1.1);
+        float line = 1.0 - min(min(g.x, g.y), 1.0);
+        line *= 1.0 - smoothstep(0.2, 0.5, max(d.x, d.y));   // too dense to draw cleanly: fade instead of shimmering
+        vec2 a = abs(vW.xz) / (max(fwidth(vW.xz), vec2(1e-5)) * 1.4);
+        float axis = (1.0 - min(min(a.x, a.y), 1.0)) * (1.0 - smoothstep(0.3, 0.7, max(d.x, d.y)));
+        float alpha = max(line, axis) * uOpacity * (1.0 - smoothstep(uFade.x, uFade.y, length(vW.xz)));
+        if (alpha < 0.002) discard;
+        gl_FragColor = vec4(mix(uLine, uAxis, axis), alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const grid = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), gridMat);
+  grid.rotation.x = -Math.PI / 2; grid.position.y = .002; scene.add(grid);
   // A soft pool of light under the skyline (additive, so it tints the floor without blurring anything)
   const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
     const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -141,6 +164,20 @@ export function createHero(opts) {
   // Is a tower between the camera and this point? (hides labels that would sit on top of a tower)
   const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3();
   const blocked = p => { occDir.copy(p).sub(camera.position); const d = occDir.length(); occRay.set(camera.position, occDir.normalize()); occRay.far = d - .2; return occRay.intersectObjects(meshes, false).length > 0; };
+  // Does any part of a label's on-screen box touch a tower, in front of it or behind? Casts rays through the
+  // box's corners, edge midpoints and centre (from its last placed position), so text never sits on a tower.
+  const scrRay = new THREE.Raycaster(), scrNdc = new THREE.Vector2();
+  const BOX_PTS = [[0, 0], [.5, 0], [1, 0], [0, .5], [.5, .5], [1, .5], [0, 1], [.5, 1], [1, 1]];
+  const onTower = (el, w, h) => {
+    if (el._fx === undefined || !el._w) return false;
+    const pad = 3, bx = el._fx - pad, by = el._fy - pad, bw = el._w + pad * 2, bh = el._h + pad * 2;
+    for (const [u, v] of BOX_PTS) {
+      scrNdc.set((bx + u * bw) / w * 2 - 1, -((by + v * bh) / h * 2 - 1));
+      scrRay.setFromCamera(scrNdc, camera);
+      if (scrRay.intersectObjects(meshes, false).length) return true;
+    }
+    return false;
+  };
 
   // The "Drag to explore" pill sits over the scene until the first touch: keep month labels from sliding under it
   const sceneEl = mount.closest('.scene'), cueEl = sceneEl && sceneEl.querySelector('.scene-cue');
@@ -236,9 +273,8 @@ export function createHero(opts) {
     scene.background = light ? bgTexture('#fffaf4', '#f4e4d8') : bgTexture('#2c4a88', '#070a14');
     scene.fog = new THREE.Fog(light ? '#f4e6db' : '#070a12', 26, 52);
     floorMat.color.set(light ? '#fff6ee' : '#0a0f1d'); floorMat.metalness = light ? 0 : .55; floorMat.roughness = light ? 1 : .38; floorMat.opacity = light ? 1 : .86;
-    scene.remove(grid); grid.geometry.dispose();
-    grid = new THREE.GridHelper(70, 56, light ? 0xe6d3c3 : 0x2a3a5c, light ? 0xeddfd2 : 0x18223a);
-    grid.material.transparent = true; grid.material.opacity = light ? .6 : .55; grid.position.y = .002; scene.add(grid);
+    gridMat.uniforms.uAxis.value.set(light ? 0xe6d3c3 : 0x2a3a5c); gridMat.uniforms.uLine.value.set(light ? 0xeddfd2 : 0x18223a);
+    gridMat.uniforms.uOpacity.value = light ? .6 : .55;
     hemi.intensity = light ? 1.9 : .55; amb.intensity = light ? .6 : .25; rim.intensity = light ? 0 : 18;
     shadowCatcher.material.opacity = light ? .2 : .38;
     pool.material.color.set(light ? '#f6c3cc' : '#2a64c8'); pool.material.opacity = light ? .45 : .5;
@@ -271,7 +307,7 @@ export function createHero(opts) {
     const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
     if (!visible || document.hidden) return;
     if (!snapshot && !navigator.webdriver && raw < 250) { perf.sum += raw; if (++perf.n === 90) { const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
-      if (avg > 26 && renderer.getPixelRatio() > 1) { const pr = Math.max(1, renderer.getPixelRatio() - .5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); } } }
+      if (avg > 26 && renderer.getPixelRatio() > minPR) { const pr = Math.max(minPR, renderer.getPixelRatio() - .5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); } } }
     // Camera tween / spin
     if (tween) {
       const k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k), f = tween.from, to = tween.to;
@@ -306,7 +342,7 @@ export function createHero(opts) {
     const w = mount.clientWidth, h = mount.clientHeight;
     let cueBox = null;
     if (cueEl && !cueEl.hidden && !sceneEl.classList.contains('touched') && !sceneEl.classList.contains('in-story')) { const m = mount.getBoundingClientRect(), c = cueEl.getBoundingClientRect(); if (c.width) cueBox = { l: c.left - m.left, r: c.right - m.left, t: c.top - m.top, b: c.bottom - m.top }; }
-    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, steady(el, blocked(p) || underCue(el, p, cueBox, w, h))); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
+    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, steady(el, blocked(p) || onTower(el, w, h) || underCue(el, p, cueBox, w, h))); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
     if (annotation) { const tw = T(annotation.i, annotation.j); if (tw) { const p = tw.g.position.clone(); p.y = tw.mesh.scale.y + .12; place(ann, p, w, h, .5, 1, -12); } }
     composer.render(dt);
     if (snapshot && ++frames === 6) document.body.dataset.ready = '1';
