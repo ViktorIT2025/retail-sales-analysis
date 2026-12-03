@@ -21,7 +21,7 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 | `customer_patterns.ipynb` | Customer analysis by age group, gender, basket size, price tier and weekday, with statistical tests (Spearman, Kruskal-Wallis, chi-square) to check whether differences are real |
 | `docs/` | The interactive website, **Retail Lens** (published with GitHub Pages) |
 | `analysis/outputs/` | Category and monthly summary tables exported from the notebook |
-| `media/retail-lens-demo-4k.mp4` | A 30-second 4K screen recording of the website 
+| `media/retail-lens-demo-4k.mp4` | A 30-second 4K screen recording of the website |
 
 ## The website
 
