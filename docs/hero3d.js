@@ -194,8 +194,8 @@ export function createHero(opts) {
     const s = new THREE.Scene();
     s.add(new THREE.Mesh(new THREE.BoxGeometry(40, 40, 40), new THREE.MeshBasicMaterial({ color: light ? 0x8f8378 : 0x070b16, side: THREE.BackSide })));
     const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    panel(18, 6, 0, 16, 2, '#ffffff', 4);          // overhead softbox
-    panel(4, 16, -15, 5, 8, '#ffffff', 3);         // left strip
+    panel(18, 6, 0, 16, 2, '#ffffff', 1.7);          // overhead softbox
+    panel(4, 16, -15, 5, 8, '#ffffff', 2.2);         // left strip
     panel(4, 16, 15, 5, -6, light ? '#ffe6d6' : '#9cc8ff', 2.5); // right strip, tinted
     panel(16, 4, 0, 4, -16, light ? '#ffd9e0' : '#4d7dff', 1.6); // back rim
     const pm = new THREE.PMREMGenerator(renderer); envs[key] = pm.fromScene(s, .035).texture; pm.dispose();
@@ -210,7 +210,7 @@ export function createHero(opts) {
     shadowCatcher.material.color.set(light ? '#6b3a22' : '#000000');
     pool.material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending; pool.material.needsUpdate = true;
     scene.environment = studio(light);
-    towers.forEach(tw => { tw.mat.roughness = light ? .1 : .04; tw.mat.attenuationDistance = light ? 1.3 : 1.0; tw.mat.envMapIntensity = light ? 1.3 : 1.8; });
+    towers.forEach(tw => { tw.mat.roughness = light ? .1 : .04; tw.mat.attenuationDistance = light ? 1.3 : 1.0; tw.mat.envMapIntensity = light ? 1.2 : 1.25; });
     if (scene.background) scene.background.dispose();
     scene.background = light ? bgTexture('#fffaf4', '#f4e4d8') : bgTexture('#2c4a88', '#070a14');
     scene.fog = new THREE.Fog(light ? '#f4e6db' : '#070a12', 26, 52);
@@ -222,7 +222,7 @@ export function createHero(opts) {
     shadowCatcher.material.opacity = light ? .2 : .38;
     pool.material.color.set(light ? '#f6c3cc' : '#2a64c8'); pool.material.opacity = light ? .45 : .5;
     scene.fog.color.set(light ? '#f4e6db' : '#0a1122');
-    bloom.enabled = !light; bloom.strength = light ? 0 : .6; bloom.threshold = light ? .92 : .38; bloom.radius = .45;
+    bloom.enabled = !light; bloom.strength = light ? 0 : .6; bloom.threshold = light ? .92 : .62; bloom.radius = .45;
     renderer.toneMappingExposure = light ? 1.0 : .95;
     towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base); tw.mat.attenuationColor.copy(tw.base); });
     overlay.classList.toggle('light', light);
