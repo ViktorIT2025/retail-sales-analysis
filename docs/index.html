@@ -22,13 +22,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090f'/%3E%3Crect x='6' y='16' width='5' height='10' rx='2' fill='%23338ced'/%3E%3Crect x='13.5' y='8' width='5' height='18' rx='2' fill='%23e76624'/%3E%3Crect x='21' y='12' width='5' height='14' rx='2' fill='%2300a888'/%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem('rl-theme-v2'),m=location.search.match(/[?&]theme=(light|dark)/);if(m)t=m[1];document.documentElement.dataset.theme=t==='light'?'light':'dark';var q=location.search;if(/[?&](snapshot|og)/.test(q))document.documentElement.classList.add('snapshot');if(/[?&]og/.test(q))document.documentElement.classList.add('og');}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="preload" href="images/skyline.png" as="image">
 <script defer src="data.js"></script>
 <script defer src="model.js"></script>
-<script defer src="customers.js?v=4"></script>
-<script defer src="app.js?v=4"></script>
-<script defer src="game.js?v=4"></script>
+<script defer src="customers.js?v=5"></script>
+<script defer src="app.js?v=5"></script>
+<script defer src="game.js?v=5"></script>
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div><div class="floor"></div></div>
@@ -53,8 +53,8 @@
   <!-- ============ HERO: signature 3D scene ============ -->
   <section class="wrap hero" id="home" aria-labelledby="heroTitle">
     <div class="hero-copy">
-      <div class="eyebrow">Retail sales analysis · 2023</div>
-      <h1 id="heroTitle">A year of retail sales, built in <em>three dimensions</em>.</h1>
+      <div class="eyebrow">2023 retail sales analysis</div>
+      <h1 id="heroTitle">A year of retail sales, built in <em>three dimensions</em></h1>
       <p class="og-only byline">By Viktor Kliufinskyi &amp; Diego Delgado</p>
       <p class="lead">Every tower is one product category in one month. Rotate the skyline to see what sold and when, then open the dashboard to compare months, test scenarios and browse all 1,000 transactions.</p>
       <div class="cta">
@@ -74,6 +74,7 @@
         <img class="scene-fallback" id="sceneFallback" src="images/skyline.png" alt="3D bar chart of 2023 revenue: one tower per category per month for Electronics, Clothing and Beauty." width="1200" height="800">
         <div class="scene-plot" id="skyline"></div>
         <div class="scene-overlay" id="sceneOverlay" aria-hidden="true"></div>
+        <div class="scene-legend" id="sceneLegend"></div>
         <div class="scene-status" id="sceneStatus" hidden></div>
         <div class="scene-counter" id="sceneCounter" aria-live="polite" hidden></div>
         <div class="scene-actions">
@@ -107,7 +108,7 @@
   <section class="wrap section" id="game" aria-labelledby="gameTitle">
     <div class="section-head">
       <div>
-        <div class="eyebrow">Mini game · 30 seconds</div>
+        <div class="eyebrow">Mini game</div>
         <h2 id="gameTitle">How well did you read the skyline?</h2>
         <p class="sub">Drag the bars to sketch 2023's monthly revenue from memory, then reveal the real year and get your score.</p>
       </div>
@@ -278,13 +279,17 @@
       <div id="customerEmpty" class="empty" hidden>No transactions match these filters.</div>
       <div id="customerCharts">
         <div class="grid">
-          <article class="card span-8"><div class="card-head"><div><h2>Category mix by age group</h2><p>Share of each age group's revenue that goes to each category.</p></div></div><div id="ageMix" class="chart" role="img" aria-label="Category share of revenue within each age group"></div></article>
-          <article class="card span-4"><div class="card-head"><div><h2>Average purchase by age</h2><p>Revenue ÷ transactions for each age group.</p></div></div><div id="ageSpend" class="chart" role="img" aria-label="Average purchase by age group"></div></article>
+          <article class="card span-7"><div class="card-head"><div><h2>Category mix by age group</h2><p>Where each age group's money goes. Each row adds up to 100%; hover a segment for the amount.</p></div></div><div id="ageMix" class="chart" role="img" aria-label="Category share of revenue within each age group"></div></article>
+          <article class="card span-5"><div class="card-head"><div><h2 id="ageSpendTitle">Average purchase by age</h2><p id="ageSpendNote">The strongest group is highlighted; the dashed line is the average.</p></div>
+            <div class="tools seg" role="group" aria-label="Metric for age groups" id="ageMetric"><button class="btn sm" type="button" data-m="aov" aria-pressed="true">Avg purchase</button><button class="btn sm" type="button" data-m="revenue" aria-pressed="false">Revenue</button><button class="btn sm" type="button" data-m="count" aria-pressed="false">Count</button></div></div>
+            <div id="ageSpend" class="chart" role="img" aria-label="Age groups compared by the chosen metric"></div></article>
         </div>
         <div class="insights"><div class="insight wide" id="customerInsight" aria-live="polite"></div></div>
         <div class="grid">
-          <article class="card span-6"><div class="card-head"><div><h2>Price tiers</h2><p>Cheap items sell often; expensive items bring the revenue.</p></div></div><div id="priceTiers" class="chart short" role="img" aria-label="Share of transactions and revenue by unit price tier"></div></article>
-          <article class="card span-6"><div class="card-head"><div><h2>Gender and category</h2><p>Revenue by gender for each category.</p></div></div><div id="genderMix" class="chart short" role="img" aria-label="Revenue by gender and category"></div></article>
+          <article class="card span-6"><div class="card-head"><div><h2>Price tiers</h2><p>Cheap items sell often; expensive items bring the revenue. The shaded band shows the shift.</p></div></div><div id="priceTiers" class="chart short" role="img" aria-label="Share of transactions and revenue by unit price tier"></div></article>
+          <article class="card span-6"><div class="card-head"><div><h2>Women vs men, by category</h2><p id="genderNote">Each line joins the two groups; the longer it is, the bigger the gap.</p></div>
+            <div class="tools seg" role="group" aria-label="Metric for gender comparison" id="genderMetric"><button class="btn sm" type="button" data-m="revenue" aria-pressed="true">Revenue</button><button class="btn sm" type="button" data-m="aov" aria-pressed="false">Avg purchase</button><button class="btn sm" type="button" data-m="count" aria-pressed="false">Count</button></div></div>
+            <div id="genderMix" class="chart short" role="img" aria-label="Women and men compared for each category"></div></article>
         </div>
         <p class="caption">Customer analysis by Diego Delgado, from <a href="https://github.com/ViktorIT2025/retail-sales-analysis/blob/main/customer_patterns.ipynb" target="_blank" rel="noopener">customer_patterns.ipynb</a>.</p>
       </div>
@@ -411,7 +416,7 @@
     <div class="section-head"><div><div class="eyebrow">Read before interpreting</div><h2 id="aboutTitle">About the data</h2></div></div>
     <div class="about-grid">
       <article class="card prose">
-        <h2>A portfolio analysis, with context.</h2>
+        <h2>A portfolio analysis, with context</h2>
         <p>The bundled dataset is Mohammad Talib's <a href="https://www.kaggle.com/datasets/mohammadtalib786/retail-sales-dataset" target="_blank" rel="noopener">Retail Sales Dataset on Kaggle</a>. It is a synthetic practice dataset; the charts describe these records, not verified real-world business behavior.</p>
         <ul>
           <li>1,000 transactions in the original file; 9 source columns.</li>

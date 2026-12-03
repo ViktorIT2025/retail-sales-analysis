@@ -20,7 +20,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TABS = ['overview', 'explore', 'compare', 'customers', 'whatif', 'transactions'];
 const HAS_GL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } })();
 const CAMS = {
-  iso: { eye: { x: 1.3, y: 1.3, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: 0 } },
+  iso: { eye: { x: 1.38, y: 1.38, z: 0.74 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.2 } },
   top: { eye: { x: 0, y: 0.001, z: 2.5 }, up: { x: 0, y: 1, z: 0 }, center: { x: 0, y: 0, z: 0 } },
   front: { eye: { x: 0, y: -2.4, z: 0.25 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: 0 } },
   side: { eye: { x: 2.4, y: 0, z: 0.25 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: 0 } },
@@ -73,8 +73,8 @@ function plot(id, traces, extra = {}) {
 }
 function axis3(title, extra = {}) {
   const g = css('--grid-solid'), m = css('--muted');
-  return { title: { text: title, font: { size: 11, color: m } }, gridcolor: g, zerolinecolor: g, linecolor: g, showbackground: true,
-    backgroundcolor: css('--plane-solid'), tickfont: { size: 10, color: m }, showspikes: false, ...extra };
+  return { title: { text: title, font: { size: 12, color: css('--text'), family: css('--font') } }, gridcolor: g, gridwidth: 1, zeroline: false, linecolor: css('--border-strong'), linewidth: 2, showline: true,
+    showbackground: true, backgroundcolor: css('--plane-solid'), tickfont: { size: 10, color: m }, nticks: 7, ticklen: 0, showspikes: false, ...extra };
 }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
 
@@ -196,6 +196,7 @@ function heroData() {
     { title: 'Now explore it yourself', p: 'Open the dashboard to filter by month, category, gender and age, compare any two months, and test what-if scenarios.', big: '6', bigSub: 'interactive views', view: HOME, focus: null, c: css('--accent'), action: { label: 'Explore the dashboard', href: '#app' } },
   ];
   $('heroFacts').innerHTML = `<div><b>${kfmt(s.revenue)}</b><span>revenue in 2023</span></div><div><b>${fmt(s.count)}</b><span>transactions</span></div><div><b>${cats.length}</b><span>categories</span></div><div><b>${ms.length}</b><span>months</span></div>`;
+  $('sceneLegend').innerHTML = cats.map(c => `<span><i style="--c:${color(c)}"></i>${esc(c)}</span>`).join('');
   $('spots').innerHTML = HERO.spots.map((s, k) => `<button class="spot" type="button" data-spot="${k}" aria-pressed="false"><span class="num">${k + 1}</span><span><small>${esc(s.title)}</small><b>${esc(s.sub)}</b></span></button>`).join('');
 }
 function spotCard(s) {
@@ -279,7 +280,7 @@ function stopHeroModes() {
 /* ---------- Loading the Three.js scene ---------- */
 function loadHero() {
   if (!HAS_GL) { $('sceneStatus').textContent = 'Static preview · 3D is unavailable in this browser'; $('sceneStatus').hidden = false; document.querySelector('.scene-cue').hidden = true; document.querySelectorAll('.scene-controls,.scene-actions').forEach(e => e.hidden = true); return; }
-  import('./hero3d.js?v=4').then(mod => {
+  import('./hero3d.js?v=5').then(mod => {
     const H = HERO;
     HERO.scene = mod.createHero({
       mount: $('skyline'), overlay: $('sceneOverlay'), months: H.ms, monthLabels: H.ms.map(short), cats: H.cats,
@@ -472,15 +473,18 @@ function explore() {
   const traces = CATS.filter(c => S.cats.has(c)).map(c => { const rs = current.filter(r => r.category === c);
     return { type: 'scatter3d', mode: 'markers', name: c, x: rs.map(r => pt(r, 0)), y: rs.map(r => pt(r, 1)), z: rs.map(r => pt(r, 2)), customdata: rs.map(r => r.id),
       text: rs.map(r => `<b>#${esc(r.id)}</b> · ${esc(c)}<br>${r.date} · ${esc(r.gender)}, ${r.age}<br>${r.quantity} × ${fmt(r.price)} = <b>${fmt(r.amount)}</b>`), hoverinfo: 'text',
-      marker: { size: rs.map(r => 3 + r.quantity * 1.5), color: color(c), opacity: .9, line: { color: surf, width: .5 } } }; });
+      hoverlabel: { bgcolor: css('--tip'), bordercolor: color(c), font: { color: css('--text'), family: css('--font'), size: 12 } },
+      // Soft floor shadows under every dot give the cloud depth without adding clutter
+      projection: { z: { show: true, opacity: .13, scale: .7 } },
+      marker: { size: rs.map(r => 4 + r.quantity * 1.6), color: color(c), opacity: .95, line: { color: surf, width: 1 } } }; });
   // Fixed axis ranges, so points glide instead of the axes rescaling under them
   const rng = k => { const vals = traces.flatMap(t => t[k]); if (!vals.length) return [0, 1]; const [lo, hi] = minMax(vals), pad = (hi - lo || 1) * .05; return [lo - pad, hi + pad]; };
   const ranges = { x: rng('x'), y: rng('y'), z: rng('z') };
   const sel = S.selected && current.find(r => r.id === S.selected);
   const selTrace = sel ? [{ type: 'scatter3d', mode: 'markers', name: 'Selected', showlegend: false, hoverinfo: 'skip', x: [pt(sel, 0)], y: [pt(sel, 1)], z: [pt(sel, 2)], marker: { size: 16, color: 'rgba(0,0,0,0)', line: { color: css('--text'), width: 3 }, symbol: 'circle-open' } }] : [];
-  const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: true, legend: { orientation: 'h', x: 0, y: 1, font: { color: css('--muted') } }, uirevision: 'cloud',
+  const layout = { margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: true, legend: { orientation: 'h', x: 0, y: 1, font: { color: css('--muted'), size: 12 }, itemsizing: 'constant', bgcolor: 'rgba(0,0,0,0)' }, uirevision: 'cloud', hoverdistance: 14,
     scene: { xaxis: axis3(X.name, { ...(X.ticks ? X.ticks() : {}), range: ranges.x, autorange: false }), yaxis: axis3(Y.name, { ...(Y.ticks ? Y.ticks() : {}), range: ranges.y, autorange: false }), zaxis: axis3(Z.name, { ...(Z.ticks ? Z.ticks() : {}), range: ranges.z, autorange: false }),
-      aspectmode: 'cube', camera: getCam('cloud') || CAMS.iso, bgcolor: 'rgba(0,0,0,0)' } };
+      aspectmode: 'manual', aspectratio: { x: 1.15, y: 1.15, z: .8 }, domain: { x: [0, 1], y: [0, .96] }, camera: getCam('cloud') || CAMS.iso, bgcolor: 'rgba(0,0,0,0)' } };
   const key = [S.ax, S.ay, S.az, S.jitter].join('|');
   const fly = !reduceMotion && (CLOUD.pos === null || CLOUD.key !== key);
   const prev = CLOUD.pos, center = [(ranges.x[0] + ranges.x[1]) / 2, (ranges.y[0] + ranges.y[1]) / 2, (ranges.z[0] + ranges.z[1]) / 2];
@@ -489,7 +493,8 @@ function explore() {
   const wire = () => { const el = $('cloud');
     if (!el.dataset.wired) { el.dataset.wired = '1'; el.on('plotly_click', e => { const id = e.points[0].customdata; const r = data.find(x => x.id === id); if (r) { S.selected = id; inspect(r); explore(); } });
       el.addEventListener('pointerdown', () => setSpin('cloud', false)); } };
-  if (!fly) { plot('cloud', [...traces, ...selTrace], layout).then(wire); if (sel) inspect(sel); return; }
+  if (sel) inspect(sel); else inspectorHome();
+  if (!fly) { plot('cloud', [...traces, ...selTrace], layout).then(wire); return; }
   // Particles fly from their previous positions (or burst out of the centre on first view) to the new ones
   const from = traces.map(t => t.customdata.map((id, k) => { const p = prev && prev.get(id); if (p) return p; const s = jit(id + 'burst') * .3; return [center[0] + (ranges.x[1] - ranges.x[0]) * s, center[1] + (ranges.y[1] - ranges.y[0]) * jit(id + 'b2') * .3, center[2] + (ranges.z[1] - ranges.z[0]) * jit(id + 'b3') * .3]; }));
   const frame = e => traces.map((t, ti) => [0, 1, 2].map(a => t.customdata.map((_, k) => from[ti][k][a] + ([t.x, t.y, t.z][a][k] - from[ti][k][a]) * e)));
@@ -519,7 +524,16 @@ function detailHTML(r) {
     <p style="color:var(--muted)">${r.quantity} × ${fmt(r.price)}${c.avg ? ` · ${signed((r.amount / c.avg - 1) * 100, 0)}% vs the average ${esc(r.category)} purchase (${fmt(c.avg)})` : ''}</p>
     <dl class="facts-list"><dt>Transaction</dt><dd>#${esc(r.id)}</dd><dt>Date</dt><dd>${esc(r.date)} (${WEEKDAYS[weekday(r)]})</dd><dt>Customer</dt><dd>${esc(r.customer)}</dd><dt>Gender</dt><dd>${esc(r.gender)}</dd><dt>Age</dt><dd>${r.age}</dd>${c.rank ? `<dt>Rank in month</dt><dd>${c.rank} of ${c.of}</dd>` : ''}</dl>`;
 }
-function inspect(r) { $('pointDetail').innerHTML = `<h2>Transaction #${esc(r.id)}</h2>` + detailHTML(r); }
+function inspect(r) { $('pointDetail').innerHTML = `<div class="detail-head"><h2>Transaction #${esc(r.id)}</h2><button class="btn sm" type="button" data-home>Top purchases</button></div>` + detailHTML(r); }
+// With nothing selected, the Inspector shows a short guide and the biggest purchases in the current view
+function inspectorHome() {
+  const top = [...current].filter(r => S.cats.has(r.category)).sort((a, b) => b.amount - a.amount || a.id - b.id).slice(0, 6);
+  $('pointDetail').innerHTML = `<h2>Inspector</h2>
+    <div class="legend-key"><span><i class="k-dot" style="background:conic-gradient(${CATS.map((c, i, a) => `${color(c)} ${i / a.length * 100}% ${(i + 1) / a.length * 100}%`).join(',')})"></i>Colour: category</span><span><i class="k-size"></i>Size: units bought</span><span><i class="k-shadow"></i>Shadow: position on the floor</span></div>
+    <p class="detail-sub">Biggest purchases in this view. Pick one to circle it in the 3D view, or click any dot.</p>
+    <ol class="top-list">${top.map(r => `<li><button type="button" data-pick="${esc(r.id)}"><span class="dot" style="--c:${color(r.category)}"></span><span class="t"><b>${fmt(r.amount)}</b><small>${esc(r.category)} · ${r.quantity} × ${fmt(r.price)} · ${esc(short(r.date.slice(0, 7)))}</small></span><span class="id">#${esc(r.id)}</span></button></li>`).join('')}</ol>
+    <button class="btn sm" type="button" data-random>Surprise me</button>`;
+}
 
 /* ================= Compare months ================= */
 function comparison() {
@@ -771,6 +785,13 @@ function wire() {
   document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { setSpin('cloud', false); flyTo('cloud', CAMS[b.dataset.cam], 700); });
   $('cloudSpin').onclick = () => setSpin('cloud', $('cloudSpin').getAttribute('aria-pressed') !== 'true');
   $('jitterBtn').onclick = e => { S.jitter = !S.jitter; e.currentTarget.setAttribute('aria-pressed', String(S.jitter)); explore(); };
+  $('pointDetail').addEventListener('click', e => {
+    const pick = e.target.closest('[data-pick]'), rnd = e.target.closest('[data-random]'), home = e.target.closest('[data-home]');
+    if (home) { S.selected = null; explore(); return; }
+    let id = pick ? pick.dataset.pick : null;
+    if (rnd) { const pool = current.filter(r => S.cats.has(r.category)); if (pool.length) id = pool[Math.floor(Math.random() * pool.length)].id; }
+    if (id) { S.selected = id; const r = data.find(x => x.id === id); if (r) { inspect(r); explore(); } }
+  });
   // Compare
   $('monthStrip').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i;
     if (S.pick === 'A') { S.A = i; S.pick = 'B'; } else { S.B = i; S.pick = 'A'; } comparison(); const nb = $('monthStrip').querySelector(`[data-i="${i}"]`); nb && nb.focus(); });

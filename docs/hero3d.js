@@ -89,7 +89,7 @@ export function createHero(opts) {
   /* ---------- Towers ---------- */
   const geo = column(W, D, .09, 8);
   const towers = [], meshes = [];
-  const heat = new THREE.Color(), tmp = new THREE.Color();
+  const heat = new THREE.Color(), tmp = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   const ramp = a => a.map(([s, c]) => [s, new THREE.Color(c)]);
   const HEATS = { dark: ramp([[0, '#0e2a5c'], [.35, '#1757ac'], [.65, '#338ced'], [1, '#cce3fd']]), light: ramp([[0, '#f8dde3'], [.35, '#eea0b2'], [.65, '#d4566f'], [1, '#8a2239']]) };
   let HEAT = HEATS.dark, clay = false;
@@ -97,7 +97,11 @@ export function createHero(opts) {
   cats.forEach((c, j) => months.forEach((mo, i) => {
     const v = values[j][i] || 0, col = new THREE.Color(colors[c]);
     const g = new THREE.Group(); g.position.copy(base(i, j)); scene.add(g);
-    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .16, metalness: .05, roughness: .55 });
+    // Coloured glass (WHITE lightens the surface tint so it reads as glass, not paint): real transmission (refraction of what is behind), tinted by the category colour,
+    // with a clear coat that picks up the studio softboxes as crisp reflections along the rounded edges
+    const mat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .2, metalness: 0, roughness: .03, iridescence: .35, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 500],
+      transmission: 1, thickness: .9, ior: 1.5, attenuationColor: col.clone(), attenuationDistance: 1.2,
+      clearcoat: 1, clearcoatRoughness: .03, specularIntensity: 1, envMapIntensity: 1.5 });
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.userData = { i, j }; g.add(mesh);
     const mirror = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .14, depthWrite: false }));
     mirror.position.y = -.004; g.add(mirror);
@@ -110,12 +114,20 @@ export function createHero(opts) {
   overlay.innerHTML = '';
   const mk = (cls, txt) => { const d = document.createElement('div'); d.className = cls; if (txt != null) d.textContent = txt; overlay.appendChild(d); return d; };
   const mLabels = monthLabels.map(t => mk('lbl3d lbl-m', t));
-  const cLabels = cats.map(t => mk('lbl3d lbl-c', t));
   const ann = mk('ann3d'); ann.hidden = true;
   const tip = mk('tip3d'); tip.hidden = true;
   const cursor = mk('cur3d'); cursor.innerHTML = '<span></span>'; cursor.hidden = true;
   const v3 = new THREE.Vector3();
-  const place = (el, p, w, h) => { v3.copy(p).project(camera); const x = (v3.x * .5 + .5) * w, y = (-v3.y * .5 + .5) * h; const vis = v3.z < 1 && x > -40 && x < w + 40 && y > -40 && y < h + 40; el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; el.style.opacity = vis ? '' : '0'; };
+  // Labels snap to whole pixels (fractional positions blur text); ax/ay pick the anchor point on the label
+  const place = (el, p, w, h, ax = .5, ay = .5, dy = 0, hide = false) => {
+    v3.copy(p).project(camera); const x = (v3.x * .5 + .5) * w, y = (-v3.y * .5 + .5) * h;
+    if (!el._w) { el._w = el.offsetWidth; el._h = el.offsetHeight; }
+    const vis = !hide && v3.z < 1 && x > -40 && x < w + 40 && y > -40 && y < h + 40;
+    el.style.transform = `translate(${Math.round(x - el._w * ax)}px,${Math.round(y - el._h * ay + dy)}px)`; el.style.opacity = vis ? '' : '0';
+  };
+  // Is a tower between the camera and this point? (hides labels that would sit on top of a tower)
+  const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3();
+  const blocked = p => { occDir.copy(p).sub(camera.position); const d = occDir.length(); occRay.set(camera.position, occDir.normalize()); occRay.far = d - .2; return occRay.intersectObjects(meshes, false).length > 0; };
 
   /* ---------- Camera state ---------- */
   const HOME = { theta: .62, phi: 1.04, radius: 20, i: null, j: null, y: 1.5 };
@@ -134,7 +146,7 @@ export function createHero(opts) {
   /* ---------- Highlight / annotation / hover ---------- */
   let hl = null, hover = null, annotation = null, onlyMonthsUpTo = null;
   function highlight(sel) { hl = sel ? new Set(sel.map(([i, j]) => i + ':' + j)) : null; }
-  function annotate(a) { annotation = a; ann.hidden = !a; if (a) ann.innerHTML = a.html; }
+  function annotate(a) { annotation = a; ann.hidden = !a; ann._w = 0; if (a) ann.innerHTML = a.html; }
 
   /* ---------- Pointer: drag to rotate, hover, click, custom cursor ---------- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -160,7 +172,7 @@ export function createHero(opts) {
     }
     const p = dragging ? null : pick(e);
     hover = p; cursor.classList.toggle('hot', !!p);
-    if (p && e.pointerType === 'mouse') { tip.hidden = false; tip.innerHTML = tipFor(p.i, p.j); tip.style.transform = `translate(${e.clientX - r.left + 16}px,${e.clientY - r.top + 16}px)`; } else tip.hidden = true;
+    if (p && e.pointerType === 'mouse') { tip.hidden = false; tip.innerHTML = tipFor(p.i, p.j); tip.style.transform = `translate(${Math.round(e.clientX - r.left + 16)}px,${Math.round(e.clientY - r.top + 16)}px)`; } else tip.hidden = true;
   });
   const end = e => {
     if (down && moved <= 4 && e.type === 'pointerup') { const p = pick(e); if (p) { onInteract && onInteract('pick'); onPick && onPick(p.i, p.j); } }
@@ -175,6 +187,20 @@ export function createHero(opts) {
     const gr = g.createRadialGradient(256, 200, 20, 256, 256, 380); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
     g.fillStyle = gr; g.fillRect(0, 0, 512, 512); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
   }
+  // A small studio (dark room + soft light panels) baked into an environment map for glass reflections
+  const envs = {};
+  function studio(light) {
+    const key = light ? 'light' : 'dark'; if (envs[key]) return envs[key];
+    const s = new THREE.Scene();
+    s.add(new THREE.Mesh(new THREE.BoxGeometry(40, 40, 40), new THREE.MeshBasicMaterial({ color: light ? 0x8f8378 : 0x070b16, side: THREE.BackSide })));
+    const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+    panel(18, 6, 0, 16, 2, '#ffffff', 4);          // overhead softbox
+    panel(4, 16, -15, 5, 8, '#ffffff', 3);         // left strip
+    panel(4, 16, 15, 5, -6, light ? '#ffe6d6' : '#9cc8ff', 2.5); // right strip, tinted
+    panel(16, 4, 0, 4, -16, light ? '#ffd9e0' : '#4d7dff', 1.6); // back rim
+    const pm = new THREE.PMREMGenerator(renderer); envs[key] = pm.fromScene(s, .035).texture; pm.dispose();
+    return envs[key];
+  }
   function setTheme(t, cols) {
     theme = t; if (cols) colors = cols;
     const light = t === 'light'; clay = light; HEAT = light ? HEATS.light : HEATS.dark;
@@ -183,7 +209,8 @@ export function createHero(opts) {
     sun.color.set(light ? '#fff0dc' : '#ffffff'); sun.intensity = light ? 2.4 : 1.75;
     shadowCatcher.material.color.set(light ? '#6b3a22' : '#000000');
     pool.material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending; pool.material.needsUpdate = true;
-    towers.forEach(tw => { tw.mat.roughness = light ? .82 : .55; tw.mat.metalness = light ? 0 : .05; });
+    scene.environment = studio(light);
+    towers.forEach(tw => { tw.mat.roughness = light ? .1 : .04; tw.mat.attenuationDistance = light ? 1.3 : 1.0; tw.mat.envMapIntensity = light ? 1.3 : 1.8; });
     if (scene.background) scene.background.dispose();
     scene.background = light ? bgTexture('#fffaf4', '#f4e4d8') : bgTexture('#2c4a88', '#070a14');
     scene.fog = new THREE.Fog(light ? '#f4e6db' : '#070a12', 26, 52);
@@ -192,12 +219,12 @@ export function createHero(opts) {
     grid = new THREE.GridHelper(70, 56, light ? 0xe6d3c3 : 0x2a3a5c, light ? 0xeddfd2 : 0x18223a);
     grid.material.transparent = true; grid.material.opacity = light ? .6 : .55; grid.position.y = .002; scene.add(grid);
     hemi.intensity = light ? 1.9 : .55; amb.intensity = light ? .6 : .25; rim.intensity = light ? 0 : 18;
-    shadowCatcher.material.opacity = light ? .26 : .5;
+    shadowCatcher.material.opacity = light ? .2 : .38;
     pool.material.color.set(light ? '#f6c3cc' : '#2a64c8'); pool.material.opacity = light ? .45 : .5;
     scene.fog.color.set(light ? '#f4e6db' : '#0a1122');
     bloom.enabled = !light; bloom.strength = light ? 0 : .6; bloom.threshold = light ? .92 : .38; bloom.radius = .45;
     renderer.toneMappingExposure = light ? 1.0 : .95;
-    towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base); });
+    towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base); tw.mat.attenuationColor.copy(tw.base); });
     overlay.classList.toggle('light', light);
   }
   setTheme(theme);
@@ -217,11 +244,13 @@ export function createHero(opts) {
   if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(en => visible = en.isIntersecting), { threshold: 0 }).observe(mount);
 
   /* ---------- Frame loop ---------- */
-  let last = performance.now(), frames = 0;
+  let last = performance.now(), frames = 0; const perf = { sum: 0, n: 0 };
   const pos = new THREE.Vector3();
   renderer.setAnimationLoop(now => {
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
     if (!visible || document.hidden) return;
+    if (!snapshot && raw < 250) { perf.sum += raw; if (++perf.n === 90) { const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
+      if (avg > 26 && renderer.getPixelRatio() > 1) { const pr = Math.max(1, renderer.getPixelRatio() - .5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); } } }
     // Camera tween / spin
     if (tween) {
       const k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k), f = tween.from, to = tween.to;
@@ -244,18 +273,17 @@ export function createHero(opts) {
       tw.mesh.scale.y = hh; tw.mirror.scale.y = -hh;
       const key = tw.i + ':' + tw.j, isHover = hover && hover.i === tw.i && hover.j === tw.j;
       // Clay look (light theme): matte, almost no self-glow; the highlight is a gentle lift instead of a neon glow
-      const want = ((hl ? (hl.has(key) ? .45 : .14) : .24) + (isHover ? .3 : 0)) * (clay ? .32 : 1);
+      const want = ((hl ? (hl.has(key) ? .45 : .14) : .24) + (isHover ? .3 : 0)) * (clay ? .6 : 1.35);
       tw.glow += (want - tw.glow) * Math.min(1, dt * 8);
       tw.mat.emissiveIntensity = tw.glow;
       const dim = hl && !hl.has(key) ? .35 : 1; tw.dk += ((hl && !hl.has(key) ? (clay ? .93 : .82) : 1) - tw.dk) * Math.min(1, dt * 8);
       tmp.copy(tw.base); if (fl > .001) tmp.lerp(heatAt(tw.v / max), fl);
-      tw.mat.emissive.copy(tmp); tw.mat.color.copy(tmp).multiplyScalar(tw.dk); tw.mirror.material.opacity = clay ? 0 : .14 * dim; tw.mirror.visible = !clay;
+      tw.mat.emissive.copy(tmp); tw.mat.attenuationColor.copy(tmp).offsetHSL(0, .15, clay ? 0 : .06); tw.mat.color.copy(tmp).offsetHSL(0, .12, clay ? .06 : .1).lerp(WHITE, clay ? .34 : .3).multiplyScalar(tw.dk); tw.mirror.material.opacity = clay ? 0 : .14 * dim; tw.mirror.visible = !clay;
     }
     // Labels
     const w = mount.clientWidth, h = mount.clientHeight;
-    mLabels.forEach((el, i) => { const p = base(i, -.75); place(el, p, w, h); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
-    cLabels.forEach((el, j) => { const p = base(-1.2, j); place(el, p, w, h); });
-    if (annotation) { const tw = T(annotation.i, annotation.j); if (tw) { const p = tw.g.position.clone(); p.y = tw.mesh.scale.y + .35; place(ann, p, w, h); } }
+    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, blocked(p)); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
+    if (annotation) { const tw = T(annotation.i, annotation.j); if (tw) { const p = tw.g.position.clone(); p.y = tw.mesh.scale.y + .12; place(ann, p, w, h, .5, 1, -12); } }
     composer.render(dt);
     if (snapshot && ++frames === 6) document.body.dataset.ready = '1';
   });
