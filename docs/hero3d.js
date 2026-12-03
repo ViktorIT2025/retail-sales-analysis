@@ -43,10 +43,13 @@ export function createHero(opts) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!snapshot });
   const small = matchMedia('(max-width: 760px)').matches;
   const dpr = devicePixelRatio || 1;
-  // Desktop renders at 2x or the screen's own density, whichever is higher (up to 3x), for clean edges
-  renderer.setPixelRatio(small ? Math.min(Math.max(dpr, 1.5), 2) : Math.min(Math.max(dpr, 2), 3));
-  // Never adapt below 1.5x on desktop: under that, thin tower edges start to look jagged
-  const minPR = small ? 1 : 1.5;
+  // Supersampling: the scene renders at renderScale (desktop: twice the screen's density, 2x to 3x), then our own
+  // filter shrinks it to a canvas that matches the screen's real pixels exactly. Letting the browser shrink it instead
+  // (by uneven factors such as 1.6 on a 125% Windows screen) drops detail and brings the zig-zags back.
+  renderer.setPixelRatio(dpr);
+  let renderScale = small ? Math.min(Math.max(dpr, 1.5), 2) : Math.min(Math.max(dpr * 2, 2), 3);
+  // When adapting to a slow GPU, never go below 1.5x (or the screen's own density) on desktop
+  const minPR = small ? 1 : Math.min(3, Math.max(1.5, dpr));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -55,9 +58,9 @@ export function createHero(opts) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 200);
 
-  // The composer's render targets bypass the canvas's own antialiasing, so give them 4-8x MSAA
+  // The composer's render targets bypass the canvas's own antialiasing, so they carry their own MSAA
   // and half-float precision (no jagged edges, no banding in the glow).
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 4 : 8 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })); // 4x MSAA on top of 2-3x supersampling
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .8, .55, .2);
   composer.addPass(bloom);
@@ -85,6 +88,25 @@ export function createHero(opts) {
       }`,
   });
   composer.addPass(fxaa);
+  // Final resolve: shrink the supersampled image to the canvas with a 4x4-tap tent filter over each pixel's footprint
+  // (a proper average of every source pixel, at any ratio), so thin highlights stay smooth lines instead of zig-zags
+  const resolve = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, srcRes: { value: new THREE.Vector2(1, 1) }, dstRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 srcRes; uniform vec2 dstRes; varying vec2 vUv;
+      void main() {
+        vec2 foot = max(srcRes / dstRes, vec2(1.0)) / srcRes;   // one output pixel, in source UV units
+        vec4 acc = vec4(0.0); float wsum = 0.0;
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+          vec2 o = (vec2(float(x), float(y)) + 0.5) / 4.0 - 0.5;
+          float w = (1.0 - abs(o.x)) * (1.0 - abs(o.y));
+          acc += texture2D(tDiffuse, vUv + o * foot * 1.2) * w; wsum += w;
+        }
+        gl_FragColor = acc / wsum;
+      }`,
+  });
+  composer.addPass(resolve);
+  composer.setPixelRatio(renderScale);
 
   /* ---------- Lights ---------- */
   const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x0b1020, .38); scene.add(hemi);
@@ -134,7 +156,7 @@ export function createHero(opts) {
   shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = .004; shadowCatcher.receiveShadow = true; scene.add(shadowCatcher);
 
   /* ---------- Towers ---------- */
-  const geo = column(W, D, .13, 12); // corners wide enough that their highlight is never a sub-pixel line
+  const geo = column(W, D, .2, 16); // generously rounded corners, so their highlight is a band, never a sub-pixel line
   const towers = [], meshes = [];
   const heat = new THREE.Color(), tmp = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   const ramp = a => a.map(([s, c]) => [s, new THREE.Color(c)]);
@@ -148,7 +170,7 @@ export function createHero(opts) {
     // with a clear coat that picks up the studio softboxes as crisp reflections along the rounded edges
     const mat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .2, metalness: 0, roughness: .03, iridescence: .35, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 500],
       transmission: 1, thickness: .9, ior: 1.5, attenuationColor: col.clone(), attenuationDistance: 1.2,
-      clearcoat: 1, clearcoatRoughness: .07, specularIntensity: 1, envMapIntensity: 1.5 });
+      clearcoat: 1, clearcoatRoughness: .14, specularIntensity: 1, envMapIntensity: 1.5 });
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.userData = { i, j }; g.add(mesh);
     const mirror = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .14, depthWrite: false }));
     mirror.position.y = -.004; g.add(mirror);
@@ -279,10 +301,12 @@ export function createHero(opts) {
     const s = new THREE.Scene();
     s.add(new THREE.Mesh(new THREE.BoxGeometry(40, 40, 40), new THREE.MeshBasicMaterial({ color: light ? 0x8f8378 : 0x070b16, side: THREE.BackSide })));
     const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    panel(18, 6, 0, 16, 2, '#ffffff', 1.7);          // overhead softbox
-    panel(4, 16, -15, 5, 8, '#ffffff', 2.2);         // left strip
-    panel(4, 16, 15, 5, -6, light ? '#ffe6d6' : '#9cc8ff', 2.5); // right strip, tinted
-    panel(16, 4, 0, 4, -16, light ? '#ffd9e0' : '#4d7dff', 1.6); // back rim
+    // Large, soft light panels: on the towers' rounded corners a narrow strip light reflects as a hairline,
+    // so every panel is wide enough to reflect as a soft band instead
+    panel(20, 10, 0, 16, 2, '#ffffff', 1.25);        // overhead softbox
+    panel(10, 16, -15, 5, 8, '#ffffff', 1.25);       // left softbox
+    panel(10, 16, 15, 5, -6, light ? '#ffe6d6' : '#9cc8ff', 1.4); // right softbox, tinted
+    panel(18, 8, 0, 4, -16, light ? '#ffd9e0' : '#4d7dff', 1.0); // back rim
     const pm = new THREE.PMREMGenerator(renderer); envs[key] = pm.fromScene(s, .035).texture; pm.dispose();
     return envs[key];
   }
@@ -295,7 +319,7 @@ export function createHero(opts) {
     shadowCatcher.material.color.set(light ? '#6b3a22' : '#000000');
     pool.material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending; pool.material.needsUpdate = true;
     scene.environment = studio(light);
-    towers.forEach(tw => { tw.mat.roughness = light ? .1 : .04; tw.mat.attenuationDistance = light ? 1.3 : 1.0; tw.mat.envMapIntensity = light ? 1.2 : 1.25; });
+    towers.forEach(tw => { tw.mat.roughness = light ? .14 : .09; tw.mat.attenuationDistance = light ? 1.3 : 1.0; tw.mat.envMapIntensity = light ? 1.2 : 1.25; });
     if (scene.background) scene.background.dispose();
     scene.background = light ? bgTexture('#fffaf4', '#f4e4d8') : bgTexture('#2c4a88', '#070a14');
     scene.fog = new THREE.Fog(light ? '#f4e6db' : '#070a12', 26, 52);
@@ -322,7 +346,9 @@ export function createHero(opts) {
   function resize() {
     const w = mount.clientWidth || 1, h = mount.clientHeight || 1;
     renderer.setSize(w, h, false); composer.setSize(w, h);
-    const pr = renderer.getPixelRatio(); fxaa.uniforms.resolution.value.set(Math.round(w * pr), Math.round(h * pr));
+    const sw = composer.readBuffer.width, sh = composer.readBuffer.height;
+    fxaa.uniforms.resolution.value.set(sw, sh);
+    resolve.uniforms.srcRes.value.set(sw, sh); resolve.uniforms.dstRes.value.set(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)));
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(mount); resize();
@@ -335,7 +361,7 @@ export function createHero(opts) {
     const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
     if (!visible || document.hidden) return;
     if (!snapshot && !navigator.webdriver && raw < 250) { perf.sum += raw; if (++perf.n === 90) { const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
-      if (avg > 26 && renderer.getPixelRatio() > minPR) { const pr = Math.max(minPR, renderer.getPixelRatio() - .5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); } } }
+      if (avg > 26 && renderScale > minPR) { renderScale = Math.max(minPR, renderScale - .5); composer.setPixelRatio(renderScale); resize(); } } }
     // Camera tween / spin
     if (tween) {
       const k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k), f = tween.from, to = tween.to;
