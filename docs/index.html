@@ -1,13 +1,343 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore retail revenue, category performance and monthly sales drivers in an interactive analytics dashboard."><title>Retail Lens | Sales Explorer</title><link rel="stylesheet" href="style.css"><script defer src="vendor/plotly.min.js"></script><script defer src="data.js"></script><script defer src="model.js"></script><script defer src="customers.js"></script><script defer src="app.js"></script></head>
-<body><a class="skip" href="#main">Skip to analysis</a><aside class="sidebar"><div class="brand"><span class="brandmark">▥</span><div>Retail Lens<small>SALES INTELLIGENCE</small></div></div><div class="workspace">VK <span>Viktor's portfolio<small>Retail analytics project</small></span></div><div class="navlabel">EXPLORE</div><nav aria-label="Dashboard sections"><button class="nav active" data-tab="overview"><span>◫</span> Sales overview</button><button class="nav" data-tab="compare"><span>⇄</span> Compare months</button><button class="nav" data-tab="customers"><span>◉</span> Customers</button><button class="nav" data-tab="transactions"><span>≡</span> Transactions</button><button class="nav" data-tab="method"><span>ⓘ</span> About &amp; team</button></nav><div class="sidebar-bottom"><span class="live-dot"></span> Interactive portfolio demo<p>From notebook findings<br>to decisions you can explore.</p><a href="https://www.kaggle.com/datasets/mohammadtalib786/retail-sales-dataset" target="_blank" rel="noopener">View original dataset ↗</a></div></aside>
-<main id="main"><header class="topbar"><span>WORKSPACE <b>/ Retail sales</b></span><span class="pill">Kaggle practice dataset</span></header><div class="content"><div class="page-heading"><div><div class="eyebrow">THE STORY BEHIND THE SALES</div><h1 id="pageTitle">Sales overview</h1><p id="pageSubtitle">See what sells, when it sells, and what drives the difference.</p></div><button class="primary" id="export">↓ Export filtered CSV</button></div>
-<div class="toolbar" id="filters"><label>From<input type="date" id="start" value="2023-01-01"></label><label>To<input type="date" id="end" value="2023-12-31"></label><label>Product category<select id="category"><option value="">All categories</option></select></label><div class="quick"><button id="year" class="soft">2023</button><button id="all" class="soft">All dates</button><button id="reset" class="text-button">Reset</button></div></div>
-<div class="status-line"><span id="scope" aria-live="polite"></span><span id="partial" class="notice"></span></div>
-<section id="overview" class="panel"><div id="kpis" class="kpis"></div><div id="empty" class="empty" hidden>No transactions match this selection. Try another date range or category.</div><div id="overviewCharts"><div class="chart-grid"><article class="card wide"><div class="card-head"><div><h2>Sales over time</h2><p>Click a month to explore its transactions.</p></div><label class="compact">Measure<select id="metric"><option value="revenue">Revenue</option><option value="count">Transactions</option><option value="units">Units sold</option><option value="aov">Average purchase</option></select></label></div><div id="trend" class="chart" role="img" aria-label="Monthly sales trend"></div><p class="caption" id="trendCaption"></p></article><article class="card"><div class="card-head"><div><h2>Category performance</h2><p>Click a category to filter the dashboard.</p></div></div><div id="categories" class="chart" role="img" aria-label="Performance by product category"></div><p id="categoryCaption" class="caption"></p></article></div>
-<div class="insight" id="insight" aria-live="polite"></div><div class="chart-grid"><article class="card wide"><div class="card-head"><div><h2>Category × month</h2><p>Spot shifts in the sales mix. Click a cell to drill down.</p></div></div><div id="heatmap" class="chart short" role="img" aria-label="Category by month heatmap"></div></article><article class="card"><div class="card-head"><div><h2>Volume &amp; value</h2><p>Units sold versus revenue per unit.</p></div></div><div id="bubble" class="chart short" role="img" aria-label="Sales volume and average unit value by category"></div></article></div><article class="card table-card"><div class="card-head"><div><h2>Performance scorecard</h2><p>One consistent view of revenue, volume and purchase value.</p></div></div><div class="table-scroll"><table><thead><tr><th>Category</th><th>Revenue</th><th>Share</th><th>Units</th><th>Transactions</th><th>Revenue / unit</th><th>Avg. purchase</th></tr></thead><tbody id="scorecard"></tbody></table></div></article></div></section>
-<section id="compare" class="panel" hidden><div class="compare-intro"><h2>What changed between two months?</h2><p>This view uses full recorded months and the selected category. The date-range filter does not apply here.</p><div class="compare-controls"><label>Baseline month<select id="baseline"></select></label><span>→</span><label>Comparison month<select id="comparison"></select></label></div></div><div id="compareKpis" class="kpis"></div><div class="chart-grid"><article class="card wide"><div class="card-head"><div><h2>Revenue change, explained</h2><p>Separate transaction-count and average-purchase contributions.</p></div></div><div id="waterfall" class="chart" role="img" aria-label="Revenue change decomposition"></div><p class="caption">An arithmetic breakdown, not evidence of cause and effect.</p></article><article class="card"><div class="card-head"><div><h2>Category contributions</h2><p>Which categories account for the revenue difference?</p></div></div><div id="contributions" class="chart" role="img" aria-label="Revenue change by category"></div></article></div><div id="compareInsight" class="insight"></div></section>
-<section id="customers" class="panel" hidden><div id="customerKpis" class="kpis"></div><div id="customerEmpty" class="empty" hidden>No transactions match this selection. Try another date range or category.</div><div id="customerCharts"><div class="chart-grid"><article class="card wide"><div class="card-head"><div><h2>Category mix by age group</h2><p>Share of each age group's revenue that goes to each category.</p></div></div><div id="ageMix" class="chart" role="img" aria-label="Category share of revenue within each age group"></div></article><article class="card"><div class="card-head"><div><h2>Average purchase by age</h2><p>Revenue ÷ transactions for each age group.</p></div></div><div id="ageSpend" class="chart" role="img" aria-label="Average purchase by age group"></div></article></div><div class="insight" id="customerInsight" aria-live="polite"></div><div class="chart-grid"><article class="card wide"><div class="card-head"><div><h2>Price tiers</h2><p>Cheap items sell often; expensive items bring the revenue.</p></div></div><div id="priceTiers" class="chart short" role="img" aria-label="Share of transactions and revenue by unit price tier"></div></article><article class="card"><div class="card-head"><div><h2>Gender and category</h2><p>Revenue by gender for each category.</p></div></div><div id="genderMix" class="chart short" role="img" aria-label="Revenue by gender and category"></div></article></div></div></section>
-<section id="transactions" class="panel" hidden><article class="card"><div class="card-head table-tools"><div><h2>Explore the transactions</h2><p>Search applies to this table and its CSV export.</p></div><label class="search-label">Search transactions<input id="search" type="search" placeholder="ID, date, category…"></label><label>Sort by<select id="sort"><option value="date-desc">Date: newest first</option><option value="date-asc">Date: oldest first</option><option value="amount-desc">Amount: high to low</option><option value="amount-asc">Amount: low to high</option></select></label></div><div class="table-scroll"><table><thead><tr><th>Transaction</th><th>Date</th><th>Customer</th><th>Category</th><th>Units</th><th>Unit price</th><th>Total</th></tr></thead><tbody id="rows"></tbody></table></div><div class="pagination"><span id="tableCount" aria-live="polite"></span><div><button class="soft" id="prev">← Previous</button><button class="soft" id="next">Next →</button></div></div></article></section>
-<section id="method" class="panel" hidden><div class="method-grid"><article class="card prose"><div class="eyebrow">READ BEFORE INTERPRETING</div><h2>A portfolio analysis, with context.</h2><p>The bundled dataset is Mohammad Talib's <a href="https://www.kaggle.com/datasets/mohammadtalib786/retail-sales-dataset" target="_blank" rel="noopener">Retail Sales Dataset on Kaggle</a>. It is a synthetic practice dataset; the charts describe these records, not verified real-world business behavior.</p><ul><li>1,000 transactions in the original file; 9 source columns.</li><li>January 1, 2023 through January 1, 2024. January 2024 has only one recorded day and is excluded by the default 2023 filter.</li><li>Currency is unspecified. Values are shown in dataset currency units.</li><li>Sales revenue is not profit: the file contains no costs, margins or returns.</li><li>Each original customer ID appears once. Retention, repeat purchasing and lifetime value cannot be measured.</li><li>There is no inventory, promotion, location or product-level information. This dashboard cannot establish why a pattern occurred.</li><li>One year of synthetic data does not establish recurring seasonality or dependable forecasts.</li></ul><h3>How the measures work</h3><p>Revenue = sum of Total Amount. Average purchase = revenue ÷ transaction count. Revenue per unit = revenue ÷ units sold, a quantity-weighted price. Shares always use the current filtered selection.</p><h3>Explaining a change</h3><p>Revenue = transaction count × average purchase. The comparison splits a change equally across interaction terms: count effect = change in count × mean of the two average purchase values; purchase-value effect = change in average purchase × mean of the two counts. These contributions add exactly to the observed revenue change. Both months need transactions.</p></article><article class="card prose"><h2>Your data, your exploration</h2><p>Upload a CSV with the same nine column names. It is processed in this browser and is not sent to a server. Reloading the page restores the original dataset.</p><label class="upload">Choose retail CSV<input id="upload" type="file" accept=".csv,text/csv"></label><p id="uploadStatus" role="status"></p><button id="restore" class="soft">Restore original dataset</button><h3>Data checks</h3><p id="quality"></p><p>Files with missing fields, invalid dates, nonpositive quantities or prices, duplicate transaction IDs, or inconsistent totals are rejected. Maximum upload size: 10 MB.</p><h3>Built from the analysis</h3><p>Python and SQL reproduce the metrics in the companion notebook. This website makes the same calculations in your browser for fast filtering and drill-down.</p><p class="caption">Interpret differences as descriptions of the selected sample. Absence of statistical significance would not prove groups are identical.</p></article><article class="card prose team"><div class="eyebrow">PROJECT TEAM</div><h2>Who built this</h2><div class="team-grid"><div class="member"><span class="avatar">VK</span><div><h3>Viktor Kliufinskyi</h3><p class="role">Project lead · <a href="https://github.com/ViktorIT2025" target="_blank" rel="noopener">@ViktorIT2025</a></p><p>Data validation, SQL queries and reconciliation, sales performance analysis (category performance, monthly trends, category × month heatmap, revenue-change decomposition), and the design and build of this website.</p></div></div><div class="member"><span class="avatar">DD</span><div><h3>Diego Delgado</h3><p class="role">Customer analytics · <a href="https://github.com/diegodelg23" target="_blank" rel="noopener">@diegodelg23</a></p><p>Customer purchasing patterns analysis (age, gender, basket size, price tiers, weekdays) with statistical tests, and the Customers tab of this website.</p></div></div></div><p class="caption">Source code and notebooks: <a href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">github.com/ViktorIT2025/retail-sales-analysis</a></p></article></div></section>
-<footer><span>RETAIL LENS <b> / </b> Built by Viktor Kliufinskyi with Diego Delgado · <a href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">View on GitHub</a></span><span>Revenue shown in unspecified currency units</span></footer></div></main><script>window.addEventListener('error',function(){var s=document.getElementById('scope');if(s&&!window.retailReady)s.textContent='The dashboard could not load. Refresh the page or check that all website files are together.';});</script></body></html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Retail Lens: an interactive 3D analysis of 1,000 retail transactions. Explore revenue by month and category, compare months, test what-if scenarios and browse every record.">
+<meta name="theme-color" content="#07090f">
+<title>Retail Lens | 3D Sales Explorer</title>
+<script>try{var t=localStorage.getItem('rl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(/[?&]snapshot/.test(location.search))document.documentElement.classList.add('snapshot');}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="images/skyline.png" as="image">
+<script defer src="data.js"></script>
+<script defer src="model.js"></script>
+<script defer src="customers.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div><div class="floor"></div></div>
+<a class="skip" href="#app">Skip to the dashboard</a>
+
+<header class="site-head">
+  <a class="brand" href="#home" aria-label="Retail Lens, back to top">
+    <div class="cube" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div><b>Retail Lens</b><small>3D sales explorer</small></div>
+  </a>
+  <nav class="site-nav" aria-label="Page sections">
+    <a href="#app">Dashboard</a><a href="#about">About the data</a><a href="#team">Team</a>
+    <a href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+  <div class="head-actions">
+    <button class="btn icon" id="themeBtn" type="button" aria-label="Switch to light theme" title="Switch theme (T)">◐</button>
+    <button class="btn icon" id="helpBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ============ HERO: signature 3D scene ============ -->
+  <section class="wrap hero" id="home" aria-labelledby="heroTitle">
+    <div class="hero-copy">
+      <div class="eyebrow">Retail sales analysis · 2023</div>
+      <h1 id="heroTitle">A year of retail sales, built in <em>three dimensions</em>.</h1>
+      <p class="lead">Every tower is one product category in one month. Rotate the skyline to see what sold and when, then open the dashboard to compare months, test scenarios and browse all 1,000 transactions.</p>
+      <div class="cta">
+        <a class="btn primary lg" href="#app" id="ctaExplore">Explore the dashboard <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn lg" href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">View the code</a>
+      </div>
+      <div class="facts" id="heroFacts">
+        <div><b>454k</b><span>revenue in 2023</span></div>
+        <div><b>998</b><span>transactions</span></div>
+        <div><b>3</b><span>categories</span></div>
+        <div><b>12</b><span>months</span></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="scene" id="scene" tabindex="0" role="group" aria-roledescription="3D chart" aria-label="3D skyline of monthly revenue by category. Use the arrow keys to rotate, or the highlight buttons below to jump to a tower." aria-describedby="spotCard">
+        <img class="scene-fallback" id="sceneFallback" src="images/skyline.png" alt="3D bar chart of 2023 revenue: one tower per category per month for Electronics, Clothing and Beauty." width="1200" height="800">
+        <div class="scene-plot" id="skyline"></div>
+        <div class="scene-status" id="sceneStatus" aria-hidden="true"></div>
+        <div class="scene-controls">
+          <button class="btn icon sm" type="button" data-rot="-1" aria-label="Rotate left" title="Rotate left (←)">↺</button>
+          <button class="btn icon sm" type="button" data-rot="1" aria-label="Rotate right" title="Rotate right (→)">↻</button>
+          <button class="btn sm" type="button" id="spinBtn" aria-pressed="true" title="Auto-rotate">Auto-rotate</button>
+          <button class="btn sm" type="button" id="resetView" title="Reset view">Reset</button>
+        </div>
+        <div class="scene-cue" aria-hidden="true"><span class="hand">✋</span> Drag to explore · click a tower</div>
+      </div>
+      <div class="spots" id="spots" aria-label="Highlights in the skyline"></div>
+      <div class="spot-card" id="spotCard" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="wrap section" id="app" aria-labelledby="appTitle">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Interactive dashboard</div>
+        <h2 id="appTitle">Explore the numbers</h2>
+        <p>Filter once and every view updates. Click charts to drill in. Your filters are saved in the link, so you can share exactly what you see.</p>
+      </div>
+      <div class="tools">
+        <button class="btn" type="button" id="share">Copy link to this view</button>
+        <button class="btn primary" type="button" id="export">↓ Export CSV</button>
+      </div>
+    </div>
+
+    <div class="tabbar">
+      <div class="tabs" role="tablist" aria-label="Dashboard views" id="tabs">
+        <button class="tab" role="tab" id="tab-overview" aria-controls="overview" data-tab="overview">Overview <kbd>1</kbd></button>
+        <button class="tab" role="tab" id="tab-explore" aria-controls="explore" data-tab="explore">3D explorer <kbd>2</kbd></button>
+        <button class="tab" role="tab" id="tab-compare" aria-controls="compare" data-tab="compare">Compare months <kbd>3</kbd></button>
+        <button class="tab" role="tab" id="tab-customers" aria-controls="customers" data-tab="customers">Customers <kbd>4</kbd></button>
+        <button class="tab" role="tab" id="tab-whatif" aria-controls="whatif" data-tab="whatif">What-if <kbd>5</kbd></button>
+        <button class="tab" role="tab" id="tab-transactions" aria-controls="transactions" data-tab="transactions">Transactions <kbd>6</kbd></button>
+      </div>
+    </div>
+
+    <form class="filters" id="filters" aria-label="Filters" onsubmit="return false">
+      <div class="fgroup range" id="monthGroup">
+        <span class="flabel" id="monthLabel">Months <output id="monthOut"></output></span>
+        <div class="dual" id="monthRange"><div class="dual-fill"></div>
+          <input type="range" id="m0" step="1" aria-label="First month" aria-describedby="monthLabel">
+          <input type="range" id="m1" step="1" aria-label="Last month" aria-describedby="monthLabel">
+        </div>
+      </div>
+      <div class="fgroup"><span class="flabel">Category</span><div class="chips" id="catChips" role="group" aria-label="Categories"></div></div>
+      <div class="fgroup"><span class="flabel">Gender</span><div class="chips" id="genderChips" role="group" aria-label="Gender"></div></div>
+      <div class="fgroup range age">
+        <span class="flabel" id="ageLabel">Age <output id="ageOut"></output></span>
+        <div class="dual" id="ageRange"><div class="dual-fill"></div>
+          <input type="range" id="a0" step="1" aria-label="Youngest age" aria-describedby="ageLabel">
+          <input type="range" id="a1" step="1" aria-label="Oldest age" aria-describedby="ageLabel">
+        </div>
+      </div>
+      <div class="factions"><button class="btn" type="button" id="reset" title="Reset filters (R)">Reset filters</button></div>
+    </form>
+    <div class="scope"><span id="scope" aria-live="polite"></span><span id="partial" class="note"></span></div>
+
+    <!-- Overview -->
+    <div id="overview" class="panel" role="tabpanel" aria-labelledby="tab-overview">
+      <div id="kpis" class="kpis"></div>
+      <div id="empty" class="empty" hidden>No transactions match these filters. Try widening the months or turning a category back on.</div>
+      <div id="overviewBody">
+        <div class="grid">
+          <article class="card span-8">
+            <div class="card-head">
+              <div><h2>Sales over time</h2><p>Click a month to zoom the whole dashboard to it.</p></div>
+              <div class="tools">
+                <label class="select">Measure <select id="metric"><option value="revenue">Revenue</option><option value="count">Transactions</option><option value="units">Units sold</option><option value="aov">Average purchase</option></select></label>
+                <button class="btn sm" type="button" id="splitBtn" aria-pressed="false">Split by category</button>
+              </div>
+            </div>
+            <div id="trend" class="chart" role="img" aria-label="Monthly trend for the selected measure"></div>
+            <p class="caption" id="trendCaption"></p>
+          </article>
+          <article class="card span-4">
+            <div class="card-head"><div><h2>By category</h2><p>Click a bar to focus on that category.</p></div></div>
+            <div id="categories" class="chart" role="img" aria-label="Selected measure by product category"></div>
+            <p class="caption" id="categoryCaption"></p>
+          </article>
+        </div>
+        <div class="insights" id="insights"></div>
+        <div class="grid">
+          <article class="card span-8">
+            <div class="card-head"><div><h2>Category × month</h2><p>Darker or brighter cells mean more. Click a cell to drill into that category and month.</p></div></div>
+            <div id="heatmap" class="chart short" role="img" aria-label="Heatmap of the selected measure by category and month"></div>
+          </article>
+          <article class="card span-4">
+            <div class="card-head"><div><h2>Day of the week</h2><p>Same measure, by weekday.</p></div></div>
+            <div id="weekday" class="chart short" role="img" aria-label="Selected measure by day of the week"></div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-head"><div><h2>Performance scorecard</h2><p>Revenue, volume and purchase value side by side.</p></div></div>
+          <div class="table-scroll"><table><thead><tr><th>Category</th><th class="num">Revenue</th><th>Share</th><th class="num">Units</th><th class="num">Transactions</th><th class="num">Revenue / unit</th><th class="num">Avg. purchase</th></tr></thead><tbody id="scorecard"></tbody></table></div>
+        </article>
+      </div>
+    </div>
+
+    <!-- 3D explorer -->
+    <div id="explore" class="panel" role="tabpanel" aria-labelledby="tab-explore" hidden>
+      <div class="grid">
+        <article class="card span-9">
+          <div class="card-head">
+            <div><h2>Transaction space</h2><p>Every dot is one transaction, sized by units. Choose the axes, drag to rotate, click a dot for details.</p></div>
+            <div class="tools">
+              <label class="select">X <select id="ax"></select></label>
+              <label class="select">Y <select id="ay"></select></label>
+              <label class="select">Z <select id="az"></select></label>
+            </div>
+          </div>
+          <div id="cloud" class="chart xtall" role="img" aria-label="3D scatter plot of transactions"></div>
+          <div class="views" role="group" aria-label="Camera views">
+            <button class="btn sm" type="button" data-cam="iso">Isometric</button>
+            <button class="btn sm" type="button" data-cam="top">Top</button>
+            <button class="btn sm" type="button" data-cam="front">Front</button>
+            <button class="btn sm" type="button" data-cam="side">Side</button>
+            <button class="btn sm" type="button" id="cloudSpin" aria-pressed="false">Auto-rotate</button>
+            <button class="btn sm" type="button" id="jitterBtn" aria-pressed="true" title="Spread out dots that share the same value">Spread overlapping dots</button>
+          </div>
+        </article>
+        <aside class="card span-3 detail" id="pointDetail" aria-live="polite">
+          <h2>Inspector</h2>
+          <div class="placeholder">Click any dot in the 3D view, or a row in the Transactions tab, to inspect it here.</div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Compare months -->
+    <div id="compare" class="panel" role="tabpanel" aria-labelledby="tab-compare" hidden>
+      <article class="card" style="margin-bottom:16px">
+        <div class="card-head">
+          <div><h2>Pick two months</h2><p>Click a month to set <b>A</b> (baseline), then another to set <b>B</b>. Category, gender and age filters still apply; the month slider does not.</p></div>
+          <div class="tools"><span class="pick-hint" id="pickHint" aria-live="polite"></span><button class="btn sm" type="button" id="swap">⇄ Swap A and B</button></div>
+        </div>
+        <div class="strip" id="monthStrip" role="group" aria-label="Months"></div>
+      </article>
+      <div id="compareKpis" class="kpis"></div>
+      <div class="grid">
+        <article class="card span-7">
+          <div class="card-head"><div><h2>Revenue change, explained</h2><p>Splits the change into more or fewer transactions versus bigger or smaller purchases.</p></div></div>
+          <div id="waterfall" class="chart" role="img" aria-label="Revenue change decomposition"></div>
+          <p class="caption">An arithmetic breakdown, not evidence of cause and effect.</p>
+        </article>
+        <article class="card span-5">
+          <div class="card-head"><div><h2>Change by category</h2><p>Which categories account for the difference?</p></div></div>
+          <div id="contributions" class="chart" role="img" aria-label="Revenue change by category"></div>
+        </article>
+      </div>
+      <div class="insights"><div class="insight wide" id="compareInsight"></div></div>
+    </div>
+
+    <!-- Customers (analysis by Diego Delgado) -->
+    <div id="customers" class="panel" role="tabpanel" aria-labelledby="tab-customers" hidden>
+      <div id="customerKpis" class="kpis"></div>
+      <div id="customerEmpty" class="empty" hidden>No transactions match these filters.</div>
+      <div id="customerCharts">
+        <div class="grid">
+          <article class="card span-8"><div class="card-head"><div><h2>Category mix by age group</h2><p>Share of each age group's revenue that goes to each category.</p></div></div><div id="ageMix" class="chart" role="img" aria-label="Category share of revenue within each age group"></div></article>
+          <article class="card span-4"><div class="card-head"><div><h2>Average purchase by age</h2><p>Revenue ÷ transactions for each age group.</p></div></div><div id="ageSpend" class="chart" role="img" aria-label="Average purchase by age group"></div></article>
+        </div>
+        <div class="insights"><div class="insight wide" id="customerInsight" aria-live="polite"></div></div>
+        <div class="grid">
+          <article class="card span-6"><div class="card-head"><div><h2>Price tiers</h2><p>Cheap items sell often; expensive items bring the revenue.</p></div></div><div id="priceTiers" class="chart short" role="img" aria-label="Share of transactions and revenue by unit price tier"></div></article>
+          <article class="card span-6"><div class="card-head"><div><h2>Gender and category</h2><p>Revenue by gender for each category.</p></div></div><div id="genderMix" class="chart short" role="img" aria-label="Revenue by gender and category"></div></article>
+        </div>
+        <p class="caption">Customer analysis by Diego Delgado, from <a href="https://github.com/ViktorIT2025/retail-sales-analysis/blob/main/customer_patterns.ipynb" target="_blank" rel="noopener">customer_patterns.ipynb</a>.</p>
+      </div>
+    </div>
+
+    <!-- What-if -->
+    <div id="whatif" class="panel" role="tabpanel" aria-labelledby="tab-whatif" hidden>
+      <div class="grid">
+        <article class="card span-4">
+          <div class="card-head"><div><h2>Scenario</h2><p>Nudge price and volume for each category.</p></div><button class="btn sm" type="button" id="scenarioReset">Reset</button></div>
+          <div id="scenarioControls"></div>
+        </article>
+        <article class="card span-8">
+          <div id="scenarioKpis" class="kpis three"></div>
+          <div id="scenarioBars" class="chart" role="img" aria-label="Actual versus scenario revenue by category"></div>
+        </article>
+        <article class="card span-12">
+          <div class="card-head">
+            <div><h2>Revenue surface</h2><p>Every combination of price and volume change for one category. The marker is your current scenario. Drag to rotate.</p></div>
+            <label class="select">Category <select id="surfaceCat"></select></label>
+          </div>
+          <div id="surface" class="chart tall" role="img" aria-label="3D surface of scenario revenue by price change and volume change"></div>
+          <p class="caption">Simple arithmetic: revenue × (1 + price change) × (1 + volume change). It treats price and volume as independent and ignores how customers react to prices. A thinking tool, not a forecast.</p>
+        </article>
+      </div>
+    </div>
+
+    <!-- Transactions -->
+    <div id="transactions" class="panel" role="tabpanel" aria-labelledby="tab-transactions" hidden>
+      <article class="card">
+        <div class="card-head">
+          <div><h2>Every transaction</h2><p>Search, sort by any column, and click a row for details. Export uses this search and sort.</p></div>
+          <div class="table-tools"><label class="search"><span class="sr-only">Search transactions</span><input id="search" type="search" placeholder="Search ID, date, customer, category…" autocomplete="off"></label></div>
+        </div>
+        <div class="table-scroll"><table><thead><tr id="thead"></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="pagination"><span id="tableCount" aria-live="polite"></span><div><button class="btn sm" type="button" id="prev">← Previous</button><button class="btn sm" type="button" id="next">Next →</button></div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT & TEAM ============ -->
+  <section class="wrap section" id="about" aria-labelledby="aboutTitle">
+    <div class="section-head"><div><div class="eyebrow">Read before interpreting</div><h2 id="aboutTitle">About the data</h2></div></div>
+    <div class="about-grid">
+      <article class="card prose">
+        <h2>A portfolio analysis, with context.</h2>
+        <p>The bundled dataset is Mohammad Talib's <a href="https://www.kaggle.com/datasets/mohammadtalib786/retail-sales-dataset" target="_blank" rel="noopener">Retail Sales Dataset on Kaggle</a>. It is a synthetic practice dataset; the charts describe these records, not verified real-world business behavior.</p>
+        <ul>
+          <li>1,000 transactions in the original file; 9 source columns.</li>
+          <li>January 1, 2023 through January 1, 2024. January 2024 has only one recorded day and is excluded by the default month range.</li>
+          <li>Currency is unspecified. Values are shown in dataset currency units.</li>
+          <li>Sales revenue is not profit: the file contains no costs, margins or returns.</li>
+          <li>Each original customer ID appears once. Retention, repeat purchasing and lifetime value cannot be measured.</li>
+          <li>There is no inventory, promotion, location or product-level information. This dashboard cannot establish why a pattern occurred.</li>
+          <li>One year of synthetic data does not establish recurring seasonality or dependable forecasts.</li>
+        </ul>
+        <h3>How the measures work</h3>
+        <p>Revenue = sum of Total Amount. Average purchase = revenue ÷ transaction count. Revenue per unit = revenue ÷ units sold, a quantity-weighted price. Shares always use the current filtered selection.</p>
+        <h3>Explaining a change</h3>
+        <p>Revenue = transaction count × average purchase. The comparison splits a change equally across interaction terms: count effect = change in count × mean of the two average purchase values; purchase-value effect = change in average purchase × mean of the two counts. These contributions add exactly to the observed revenue change. Both months need transactions.</p>
+        <h3>Built from the analysis</h3>
+        <p>Python and SQL reproduce the metrics in the companion notebooks. This website makes the same calculations in your browser for fast filtering and drill-down. Interpret differences as descriptions of the selected sample; absence of statistical significance would not prove groups are identical.</p>
+      </article>
+      <article class="card prose">
+        <h2>Your data, your exploration</h2>
+        <p>Upload a CSV with the same nine column names. It is processed in this browser and is never sent to a server. Reloading the page restores the original dataset.</p>
+        <label class="upload" id="dropZone"><b>Choose a retail CSV</b><span>or drop it here · max 10 MB</span><input id="upload" type="file" accept=".csv,text/csv"></label>
+        <p class="status" id="uploadStatus" role="status"></p>
+        <button class="btn" type="button" id="restore">Restore original dataset</button>
+        <h3>Data checks</h3>
+        <p id="quality"></p>
+        <p>Files with missing fields, invalid dates, nonpositive quantities or prices, duplicate transaction IDs, or inconsistent totals are rejected.</p>
+      </article>
+    </div>
+
+    <div class="section-head" id="team" style="margin-top:72px"><div><div class="eyebrow">Project team</div><h2>Who built this</h2></div></div>
+    <div class="team-grid">
+      <article class="member lead-card tilt">
+        <span class="avatar" aria-hidden="true">VK</span>
+        <div><h3>Viktor Kliufinskyi</h3><p class="role">Project lead · <a href="https://github.com/ViktorIT2025" target="_blank" rel="noopener">@ViktorIT2025</a></p></div>
+        <p>Led the project end to end and designed and built this website.</p>
+        <ul><li>Data validation, SQL queries and reconciliation</li><li>Sales performance analysis: categories, monthly trends, category × month heatmap</li><li>Revenue-change decomposition</li><li>Website design, 3D views and interactions</li></ul>
+      </article>
+      <article class="member tilt">
+        <span class="avatar alt" aria-hidden="true">DD</span>
+        <div><h3>Diego Delgado</h3><p class="role">Customer analytics · <a href="https://github.com/diegodelg23" target="_blank" rel="noopener">@diegodelg23</a></p></div>
+        <p>Analysed who buys and how, with statistical tests to check which patterns are real.</p>
+        <ul><li>Customer patterns by age, gender, basket size, price tier and weekday</li><li>Spearman, Kruskal-Wallis and chi-square tests</li><li>The Customers view of this website</li></ul>
+      </article>
+    </div>
+
+    <footer>
+      <span>Retail Lens · Built by Viktor Kliufinskyi with Diego Delgado · <a href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">View on GitHub</a></span>
+      <span>Revenue shown in unspecified currency units · <a href="https://www.kaggle.com/datasets/mohammadtalib786/retail-sales-dataset" target="_blank" rel="noopener">Original dataset</a></span>
+    </footer>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" tabindex="-1"></aside>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Switch dashboard view</dd>
+    <dt><kbd>/</kbd></dt><dd>Search transactions</dd>
+    <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Rotate the 3D skyline (when it has focus)</dd>
+    <dt><kbd>R</kbd></dt><dd>Reset filters</dd>
+    <dt><kbd>T</kbd></dt><dd>Switch light / dark theme</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close panels</dd>
+  </dl>
+  <form method="dialog"><button class="btn primary" type="submit">Got it</button></form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.addEventListener('error',function(){var s=document.getElementById('scope');if(s&&!window.retailReady)s.textContent='The dashboard could not load. Refresh the page or check that all website files are together.';});</script>
+</body>
+</html>

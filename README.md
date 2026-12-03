@@ -22,13 +22,16 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 
 ## The website
 
-Retail Lens runs entirely in the browser, with no server or install needed:
+Retail Lens is a 3D sales explorer that runs entirely in the browser, with no server or install needed.
 
-- **Sales overview**: revenue, transactions, units and average purchase, filterable by date and category. Includes a monthly trend, category performance, a category × month heatmap and a scorecard. Click a chart to drill down.
-- **Compare months**: pick two months and see the revenue change split into a transaction-count effect and an average-purchase effect.
+- **3D revenue skyline (homepage)**: one tower per category per month. Drag to rotate, click a tower for its numbers, or use the numbered highlights (peak tower, best and slowest month, top category, price effect) to fly the camera to what matters.
+- **Overview**: KPI tiles with sparklines, monthly trend (optionally split by category), category bars, category × month heatmap, day-of-week pattern and a scorecard. Click a month, bar or cell to drill in.
+- **3D explorer**: every transaction as a point in 3D space. Choose what each axis shows (age, month, weekday, units, price, total), switch camera views, and click a point to inspect it.
+- **Compare months**: click any two months and see the revenue change split into a transaction-count effect and an average-purchase effect.
 - **Customers**: category mix and spending by age group, price tiers, and gender by category.
-- **Transactions**: search, sort and page through every record, and export the filtered rows to CSV.
-- **About & team**: definitions, data limitations, and an upload box to explore your own CSV with the same columns (it never leaves your browser).
+- **What-if**: sliders for price and volume per category, with a 3D revenue surface showing every combination.
+- **Transactions**: search, sort by any column, and open any record for details.
+- **Everywhere**: one filter bar (month and age sliders, category and gender toggles) drives every view; filters are saved in the link for sharing; CSV export; upload your own CSV (it never leaves your browser); light and dark themes; keyboard shortcuts (press `?`); works on phones and respects reduced-motion settings. If 3D is unavailable, a static preview is shown.
 
 ## Key findings
 
@@ -50,11 +53,11 @@ jupyter lab
 
 ## Tech
 
-Python (pandas, SQLite, SciPy, Matplotlib), SQL, JavaScript, Plotly.js, GitHub Pages.
+Python (pandas, SQLite, SciPy, Matplotlib), SQL, JavaScript, Plotly.js (WebGL 3D), GitHub Pages.
 
 ## Authors
 
-- **Viktor Kliufinskyi** ([@ViktorIT2025](https://github.com/ViktorIT2025)), project lead: data validation, SQL queries, sales performance analysis, and the design and build of the website
+- **Viktor Kliufinskyi** ([@ViktorIT2025](https://github.com/ViktorIT2025)), project lead: data validation, SQL queries, sales performance analysis, and the design and build of the website, including its 3D views
 - **Diego Delgado** ([@diegodelg23](https://github.com/diegodelg23)): customer patterns analysis and the website's Customers tab
 
 ## License
