@@ -4,7 +4,7 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 
 **Live site:** https://viktorit2025.github.io/retail-sales-analysis/
 
-[![Retail Lens dashboard](docs/images/dashboard.png)](https://viktorit2025.github.io/retail-sales-analysis/)
+[![Retail Lens dashboard](docs/images/retail-lens-3d.png)](https://viktorit2025.github.io/retail-sales-analysis/)
 
 ## Data
 
