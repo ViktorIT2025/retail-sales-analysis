@@ -90,7 +90,9 @@ export function createHero(opts) {
   const geo = column(W, D, .09, 8);
   const towers = [], meshes = [];
   const heat = new THREE.Color(), tmp = new THREE.Color();
-  const HEAT = [[0, '#0e2a5c'], [.35, '#1757ac'], [.65, '#338ced'], [1, '#cce3fd']].map(([s, c]) => [s, new THREE.Color(c)]);
+  const ramp = a => a.map(([s, c]) => [s, new THREE.Color(c)]);
+  const HEATS = { dark: ramp([[0, '#0e2a5c'], [.35, '#1757ac'], [.65, '#338ced'], [1, '#cce3fd']]), light: ramp([[0, '#f8dde3'], [.35, '#eea0b2'], [.65, '#d4566f'], [1, '#8a2239']]) };
+  let HEAT = HEATS.dark, clay = false;
   const heatAt = t => { for (let k = 1; k < HEAT.length; k++) if (t <= HEAT[k][0]) { const [s0, c0] = HEAT[k - 1], [s1, c1] = HEAT[k]; return heat.copy(c0).lerp(c1, (t - s0) / (s1 - s0)); } return heat.copy(HEAT.at(-1)[1]); };
   cats.forEach((c, j) => months.forEach((mo, i) => {
     const v = values[j][i] || 0, col = new THREE.Color(colors[c]);
@@ -175,19 +177,25 @@ export function createHero(opts) {
   }
   function setTheme(t, cols) {
     theme = t; if (cols) colors = cols;
-    const light = t === 'light';
+    const light = t === 'light'; clay = light; HEAT = light ? HEATS.light : HEATS.dark;
+    renderer.toneMapping = light ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+    hemi.color.set(light ? '#fff3e6' : '#d8e6ff'); hemi.groundColor.set(light ? '#e8cdbb' : '#0b1020');
+    sun.color.set(light ? '#fff0dc' : '#ffffff'); sun.intensity = light ? 2.4 : 1.75;
+    shadowCatcher.material.color.set(light ? '#6b3a22' : '#000000');
+    pool.material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending; pool.material.needsUpdate = true;
+    towers.forEach(tw => { tw.mat.roughness = light ? .82 : .55; tw.mat.metalness = light ? 0 : .05; });
     if (scene.background) scene.background.dispose();
-    scene.background = light ? bgTexture('#ffffff', '#dde4ef') : bgTexture('#2c4a88', '#070a14');
-    scene.fog = new THREE.Fog(light ? '#dde4ef' : '#070a12', 26, 52);
-    floorMat.color.set(light ? '#e6ebf3' : '#0a0f1d'); floorMat.metalness = light ? .25 : .55; floorMat.opacity = light ? .9 : .86;
+    scene.background = light ? bgTexture('#fffaf4', '#f4e4d8') : bgTexture('#2c4a88', '#070a14');
+    scene.fog = new THREE.Fog(light ? '#f4e6db' : '#070a12', 26, 52);
+    floorMat.color.set(light ? '#fff6ee' : '#0a0f1d'); floorMat.metalness = light ? 0 : .55; floorMat.roughness = light ? 1 : .38; floorMat.opacity = light ? 1 : .86;
     scene.remove(grid); grid.geometry.dispose();
-    grid = new THREE.GridHelper(70, 56, light ? 0xb5c0d2 : 0x2a3a5c, light ? 0xd0d8e5 : 0x18223a);
-    grid.material.transparent = true; grid.material.opacity = light ? .8 : .55; grid.position.y = .002; scene.add(grid);
-    hemi.intensity = light ? .9 : .55; amb.intensity = light ? .55 : .25; rim.intensity = light ? 6 : 18;
-    shadowCatcher.material.opacity = light ? .22 : .5;
-    pool.material.color.set(light ? '#9cc3f5' : '#2a64c8'); pool.material.opacity = light ? .18 : .5;
-    scene.fog.color.set(light ? '#dde4ef' : '#0a1122');
-    bloom.strength = light ? .15 : .6; bloom.threshold = light ? .92 : .38; bloom.radius = .45;
+    grid = new THREE.GridHelper(70, 56, light ? 0xe6d3c3 : 0x2a3a5c, light ? 0xeddfd2 : 0x18223a);
+    grid.material.transparent = true; grid.material.opacity = light ? .6 : .55; grid.position.y = .002; scene.add(grid);
+    hemi.intensity = light ? 1.9 : .55; amb.intensity = light ? .6 : .25; rim.intensity = light ? 0 : 18;
+    shadowCatcher.material.opacity = light ? .26 : .5;
+    pool.material.color.set(light ? '#f6c3cc' : '#2a64c8'); pool.material.opacity = light ? .45 : .5;
+    scene.fog.color.set(light ? '#f4e6db' : '#0a1122');
+    bloom.enabled = !light; bloom.strength = light ? 0 : .6; bloom.threshold = light ? .92 : .38; bloom.radius = .45;
     renderer.toneMappingExposure = light ? 1.0 : .95;
     towers.forEach(tw => { tw.base.set(colors[tw.c]); tw.mat.color.copy(tw.base); tw.mat.emissive.copy(tw.base); tw.mirror.material.color.copy(tw.base); });
     overlay.classList.toggle('light', light);
@@ -235,12 +243,13 @@ export function createHero(opts) {
       const hh = Math.max(.001, lerp(tw.h, Math.max(.05, tw.target * .015), fl));
       tw.mesh.scale.y = hh; tw.mirror.scale.y = -hh;
       const key = tw.i + ':' + tw.j, isHover = hover && hover.i === tw.i && hover.j === tw.j;
-      const want = (hl ? (hl.has(key) ? .45 : .14) : .24) + (isHover ? .3 : 0);
+      // Clay look (light theme): matte, almost no self-glow; the highlight is a gentle lift instead of a neon glow
+      const want = ((hl ? (hl.has(key) ? .45 : .14) : .24) + (isHover ? .3 : 0)) * (clay ? .32 : 1);
       tw.glow += (want - tw.glow) * Math.min(1, dt * 8);
       tw.mat.emissiveIntensity = tw.glow;
-      const dim = hl && !hl.has(key) ? .35 : 1; tw.dk += ((hl && !hl.has(key) ? .82 : 1) - tw.dk) * Math.min(1, dt * 8);
+      const dim = hl && !hl.has(key) ? .35 : 1; tw.dk += ((hl && !hl.has(key) ? (clay ? .93 : .82) : 1) - tw.dk) * Math.min(1, dt * 8);
       tmp.copy(tw.base); if (fl > .001) tmp.lerp(heatAt(tw.v / max), fl);
-      tw.mat.emissive.copy(tmp); tw.mat.color.copy(tmp).multiplyScalar(tw.dk); tw.mirror.material.opacity = .14 * dim;
+      tw.mat.emissive.copy(tmp); tw.mat.color.copy(tmp).multiplyScalar(tw.dk); tw.mirror.material.opacity = clay ? 0 : .14 * dim; tw.mirror.visible = !clay;
     }
     // Labels
     const w = mount.clientWidth, h = mount.clientHeight;

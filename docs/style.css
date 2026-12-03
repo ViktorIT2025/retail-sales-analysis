@@ -1,4 +1,4 @@
-/* Retail Lens: 3D sales explorer
+/* Retail Lens: 3D sales explorer. Default look: dark. Light theme: "Neapolitan" (vanilla cream, cocoa ink, strawberry accent).
    Type scale 12 / 14 / 16 / 20 / 28 / 44 / 60 · spacing on a 4px grid · one accent (blue) */
 :root{
   --font:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
@@ -20,17 +20,17 @@
 }
 :root[data-theme=light]{
   color-scheme:light;
-  --bg:#eef1f6;--bg-2:#e5eaf2;
-  --surface:rgba(255,255,255,.86);--surface-solid:#fff;--raised:rgba(15,23,42,.035);--hover:rgba(15,23,42,.06);
-  --border:rgba(15,23,42,.1);--border-strong:rgba(15,23,42,.2);
-  --text:#121722;--muted:#545c6d;--faint:#7d8597;
-  --grid:rgba(15,23,42,.08);--plane:rgba(15,23,42,.03);--plane-solid:#e8ecf3;--grid-solid:#c9d0dc;--tip:#fff;
-  --accent:#257de0;--accent-ink:#1b64be;--on-accent:#fff;--neg:#ec4647;--neutral:#a3abb9;
-  --glow-1:rgba(37,125,224,.20);--glow-2:rgba(0,184,148,.13);--floor:rgba(37,125,224,.20);
-  --shadow:0 24px 48px -30px rgba(15,23,42,.45);
+  --bg:#fbf5ee;--bg-2:#f8e4df;
+  --surface:rgba(255,253,249,.9);--surface-solid:#fffdf9;--raised:rgba(58,42,35,.04);--hover:rgba(58,42,35,.07);
+  --border:rgba(58,42,35,.11);--border-strong:rgba(58,42,35,.22);
+  --text:#3a2a23;--muted:#6f5a50;--faint:#8f7a6f;
+  --grid:rgba(58,42,35,.08);--plane:rgba(58,42,35,.03);--plane-solid:#f5ece3;--grid-solid:#e3d4c6;--tip:#fffdf9;
+  --accent:#c23e58;--accent-ink:#a8324b;--on-accent:#fff;--neg:#b42318;--neutral:#cdbdb0;
+  --glow-1:rgba(224,87,122,.20);--glow-2:rgba(176,125,0,.14);--floor:rgba(147,73,31,.12);
+  --shadow:0 24px 48px -30px rgba(90,50,30,.38);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+html{scrollbar-color:var(--border-strong) var(--bg);scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
 body{margin:0;font:400 var(--t14)/1.55 var(--font);color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
 a{color:var(--accent-ink)}
 h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:-.02em;line-height:1.15}
@@ -92,7 +92,12 @@ kbd{font:600 11px var(--mono);padding:2px 6px;border-radius:6px;border:1px solid
 .eyebrow::before{content:"";width:18px;height:2px;background:currentColor;border-radius:2px}
 .hero h1{font-size:clamp(2.25rem,4.6vw,var(--t60));font-weight:750;letter-spacing:-.035em;margin:var(--s4) 0 var(--s4);line-height:1.04}
 .hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--accent) 10%,#7fd3c2 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-:root[data-theme=light] .hero h1 em{background-image:linear-gradient(100deg,#1b64be,#00876b)}
+:root[data-theme=light] .hero h1 em{background-image:linear-gradient(100deg,#c23e58 15%,#93491f 95%)}
+:root[data-theme=light] .avatar{background:linear-gradient(135deg,#c23e58,#e0577a);box-shadow:6px 8px 0 -2px rgba(194,62,88,.22)}
+:root[data-theme=light] .avatar.alt{background:linear-gradient(135deg,#93491f,#b07d00);box-shadow:6px 8px 0 -2px rgba(147,73,31,.22)}
+:root[data-theme=light] .pipe-track{background:linear-gradient(90deg,color-mix(in srgb,#c23e58 45%,transparent),color-mix(in srgb,#93491f 45%,transparent))}
+:root[data-theme=light] .pipe-track i{background:#fffdf9;box-shadow:0 0 10px 2px rgba(194,62,88,.7)}
+:root[data-theme=light] .cur3d{box-shadow:0 0 0 1px rgba(255,255,255,.6),0 4px 12px -4px rgba(90,50,30,.4)}
 .lead{font-size:clamp(1rem,1.3vw,1.125rem);color:var(--muted);max-width:52ch}
 .cta{display:flex;flex-wrap:wrap;gap:var(--s3);margin:var(--s6) 0}
 .facts{display:grid;grid-template-columns:repeat(4,auto);gap:var(--s5);justify-content:start;padding-top:var(--s5);border-top:1px solid var(--border)}
@@ -371,6 +376,57 @@ dialog dd{margin:0;color:var(--muted)}
 .facts>div:hover{transform:translateY(-2px)}
 .facts>div:hover b{color:var(--accent-ink)}
 
+
+/* ---------- Game: how well did you read the skyline? ---------- */
+.game{padding:var(--s5)}
+.game-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s3)}
+.game .legend{display:flex;gap:var(--s4);font-size:var(--t12);color:var(--muted);font-weight:600}
+.game .legend span{display:inline-flex;align-items:center;gap:6px}
+.game .legend i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.lg-guess{background:color-mix(in srgb,var(--text) 22%,transparent);border:1.5px dashed var(--muted)}
+.lg-real{background:var(--accent)}
+.game .legend i.lg-avg{width:18px;height:0;border-radius:0;border-top:1.5px dashed var(--muted)}
+.game .legend em{font-style:normal}
+.game-svg{max-height:440px}
+.game-progress{font:600 var(--t12) var(--mono);color:var(--faint)}
+.game-stage{position:relative}
+.game-svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:ns-resize;overflow:visible}
+.game-svg.revealed{cursor:default;touch-action:pan-y}
+.g-grid line{stroke:var(--grid);stroke-width:1}
+.g-grid text,.g-mlabel{fill:var(--faint);font:500 11px var(--mono)}
+.g-avg{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 5;opacity:.7}
+.g-avg-t{fill:var(--muted);font:600 11px var(--font)}
+.g-hit{fill:transparent}
+.g-slot{fill:var(--border-strong)}
+.g-guess{fill:color-mix(in srgb,var(--text) 18%,transparent);stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3;transition:y .12s var(--ease),height .12s var(--ease)}
+.g-month.set .g-guess{fill:color-mix(in srgb,var(--text) 26%,transparent)}
+.g-month:hover .g-guess{stroke:var(--text)}
+.g-month:focus{outline:none}
+.g-month:focus-visible .g-hit{fill:color-mix(in srgb,var(--accent) 10%,transparent);stroke:var(--accent);stroke-width:1.5}
+.g-empty{pointer-events:none;transition:opacity .25s}
+.g-empty rect{fill:var(--surface-solid);stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 4}
+.g-empty text{fill:var(--accent-ink);font:650 14px var(--font)}
+.g-empty.gone{opacity:0}
+.g-real{fill:var(--accent);transition:y .7s var(--ease),height .7s var(--ease)}
+.g-peak text{fill:var(--accent-ink);font:700 12px var(--font)}
+.game-tip{position:absolute;z-index:2;padding:8px 12px;border-radius:10px;background:var(--tip);border:1px solid var(--border-strong);box-shadow:var(--shadow);font-size:var(--t12);line-height:1.5;pointer-events:none;white-space:nowrap}
+.game-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s3)}
+.game-hint{color:var(--faint);font-size:var(--t12)}
+.game-actions{display:flex;gap:var(--s2)}
+.game-result{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:var(--s5);margin-top:var(--s5);padding:var(--s5);border-radius:var(--r);background:color-mix(in srgb,var(--accent) 9%,var(--surface-solid));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));animation:panel .4s var(--ease)}
+.game-result .score b{display:inline-block;font:800 var(--t60)/1 var(--display);letter-spacing:-.04em;color:var(--accent-ink);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.game-result .score span{font-weight:650;color:var(--muted);margin-left:4px}
+.game-result h3{font-size:var(--t20);margin-bottom:4px}
+.game-result p{color:var(--muted)}
+.game-result .share{display:flex;flex-direction:column;gap:var(--s2)}
+@media (max-width:760px){
+  .game{padding:var(--s4)}
+  .game-result{grid-template-columns:1fr;gap:var(--s3)}
+  .game-result .score b{font-size:var(--t44);text-align:left}
+  .game-result .share{flex-direction:row;flex-wrap:wrap}
+  .g-grid text,.g-mlabel{font-size:12px}
+}
+
 /* ---------- How we built this: pipeline ---------- */
 .pipeline{position:relative;margin-bottom:var(--s5)}
 .pipe-steps{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s5)}
@@ -413,7 +469,7 @@ dialog dd{margin:0;color:var(--muted)}
 .byline{margin-top:var(--s4);font-size:var(--t20);color:var(--muted)}
 
 /* Snapshot mode: used to render the static preview image of the hero scene */
-.snapshot body>*:not(main),.snapshot .site-head,.snapshot .hero-copy,.snapshot .scene-cue,.snapshot .scene-controls,.snapshot .spots,.snapshot .spot-card,.snapshot #app,.snapshot #built,.snapshot #about,.snapshot footer,.snapshot .scene-status,.snapshot .scene-actions,.snapshot .storybar,.snapshot .scene-counter,.snapshot .tip3d,.snapshot .cur3d{display:none!important}
+.snapshot body>*:not(main),.snapshot .site-head,.snapshot .hero-copy,.snapshot .scene-cue,.snapshot .scene-controls,.snapshot .spots,.snapshot .spot-card,.snapshot #app,.snapshot #game,.snapshot #built,.snapshot #about,.snapshot footer,.snapshot .scene-status,.snapshot .scene-actions,.snapshot .storybar,.snapshot .scene-counter,.snapshot .tip3d,.snapshot .cur3d{display:none!important}
 .snapshot .backdrop{display:block!important}
 .snapshot .hero{display:block;padding:0}.snapshot .wrap{padding:0;width:100%}
 .snapshot .scene{height:100vh;border-radius:0;border:0;box-shadow:none}

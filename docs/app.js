@@ -7,11 +7,12 @@ const SNAPSHOT = document.documentElement.classList.contains('snapshot');
 // Validated categorical palette (first three slots pass all-pair colour-vision checks in both themes)
 const PALETTE = {
   dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
-  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+  // Neapolitan: blueberry, chocolate, strawberry, then caramel, mint, orange, grape, pistachio (validated for colour-blind readers on #fffdf9)
+  light: ['#5b6fd6', '#93491f', '#e0577a', '#b07d00', '#0f8a6e', '#c2410c', '#8d5bc6', '#5f8a12'],
 };
 const KNOWN = ['Electronics', 'Clothing', 'Beauty'];
 const SEQ = {
-  light: [[0, '#eaf2fd'], [.2, '#b6d5f8'], [.45, '#6aabf1'], [.7, '#2370cd'], [1, '#0e3d7e']],
+  light: [[0, '#fbe9ec'], [.25, '#f4bcc7'], [.5, '#e57f96'], [.75, '#c23e58'], [1, '#7a1e33']],
   dark: [[0, '#0e2244'], [.25, '#1757ac'], [.5, '#257de0'], [.75, '#6aabf1'], [1, '#cce3fd']],
 };
 const METRICS = { revenue: { name: 'Revenue', dec: 0 }, count: { name: 'Transactions', dec: 0 }, units: { name: 'Units sold', dec: 0 }, aov: { name: 'Average purchase', dec: 2 } };
@@ -278,7 +279,7 @@ function stopHeroModes() {
 /* ---------- Loading the Three.js scene ---------- */
 function loadHero() {
   if (!HAS_GL) { $('sceneStatus').textContent = 'Static preview · 3D is unavailable in this browser'; $('sceneStatus').hidden = false; document.querySelector('.scene-cue').hidden = true; document.querySelectorAll('.scene-controls,.scene-actions').forEach(e => e.hidden = true); return; }
-  import('./hero3d.js?v=3').then(mod => {
+  import('./hero3d.js?v=4').then(mod => {
     const H = HERO;
     HERO.scene = mod.createHero({
       mount: $('skyline'), overlay: $('sceneOverlay'), months: H.ms, monthLabels: H.ms.map(short), cats: H.cats,
@@ -644,8 +645,8 @@ function switchTab(t, scroll = false) {
   if (scroll) $('app').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 function setTheme(t) {
-  document.documentElement.dataset.theme = t; try { localStorage.setItem('rl-theme', t); } catch (e) { }
-  document.querySelector('meta[name=theme-color]').content = t === 'light' ? '#eef1f6' : '#07090f';
+  document.documentElement.dataset.theme = t; try { localStorage.setItem('rl-theme-v2', t); } catch (e) { }
+  document.querySelector('meta[name=theme-color]').content = t === 'light' ? '#fbf5ee' : '#07090f';
   $('themeBtn').setAttribute('aria-label', 'Switch to ' + (t === 'light' ? 'dark' : 'light') + ' theme');
   setColors(); makeBase();
   const k = HERO.activeIndex, mode = HERO.mode; heroData();

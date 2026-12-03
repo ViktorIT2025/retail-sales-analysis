@@ -19,15 +19,16 @@
 <meta name="twitter:title" content="Retail Lens · A year of retail sales in 3D">
 <meta name="twitter:description" content="Rotate the skyline, play the story, then explore the dashboard.">
 <meta name="twitter:image" content="https://viktorit2025.github.io/retail-sales-analysis/images/og.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090f'/%3E%3Crect x='6' y='16' width='5' height='10' rx='1' fill='%23338ced'/%3E%3Crect x='13.5' y='8' width='5' height='18' rx='1' fill='%23e76624'/%3E%3Crect x='21' y='12' width='5' height='14' rx='1' fill='%2300a888'/%3E%3C/svg%3E">
-<script>try{var t=localStorage.getItem('rl-theme'),m=location.search.match(/[?&]theme=(light|dark)/);if(m)t=m[1];if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var q=location.search;if(/[?&](snapshot|og)/.test(q))document.documentElement.classList.add('snapshot');if(/[?&]og/.test(q))document.documentElement.classList.add('og');}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090f'/%3E%3Crect x='6' y='16' width='5' height='10' rx='2' fill='%23338ced'/%3E%3Crect x='13.5' y='8' width='5' height='18' rx='2' fill='%23e76624'/%3E%3Crect x='21' y='12' width='5' height='14' rx='2' fill='%2300a888'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('rl-theme-v2'),m=location.search.match(/[?&]theme=(light|dark)/);if(m)t=m[1];document.documentElement.dataset.theme=t==='light'?'light':'dark';var q=location.search;if(/[?&](snapshot|og)/.test(q))document.documentElement.classList.add('snapshot');if(/[?&]og/.test(q))document.documentElement.classList.add('og');}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="preload" href="images/skyline.png" as="image">
 <script defer src="data.js"></script>
 <script defer src="model.js"></script>
-<script defer src="customers.js?v=3"></script>
-<script defer src="app.js?v=3"></script>
+<script defer src="customers.js?v=4"></script>
+<script defer src="app.js?v=4"></script>
+<script defer src="game.js?v=4"></script>
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div><div class="floor"></div></div>
@@ -39,7 +40,7 @@
     <div><b>Retail Lens</b><small>3D sales explorer</small></div>
   </a>
   <nav class="site-nav" aria-label="Page sections">
-    <a href="#app">Dashboard</a><a href="#built">How it's built</a><a href="#about">About the data</a><a href="#team">Team</a>
+    <a href="#game">Game</a><a href="#app">Dashboard</a><a href="#built">How it's built</a><a href="#about">About the data</a><a href="#team">Team</a>
     <a href="https://github.com/ViktorIT2025/retail-sales-analysis" target="_blank" rel="noopener">GitHub ↗</a>
   </nav>
   <div class="head-actions">
@@ -99,6 +100,35 @@
       </div>
       <div class="spots" id="spots" aria-label="Highlights in the skyline"></div>
       <div class="spot-card" id="spotCard" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ GAME: GUESS THE PEAK ============ -->
+  <section class="wrap section" id="game" aria-labelledby="gameTitle">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">Mini game · 30 seconds</div>
+        <h2 id="gameTitle">How well did you read the skyline?</h2>
+        <p class="sub">Drag the bars to sketch 2023's monthly revenue from memory, then reveal the real year and get your score.</p>
+      </div>
+    </div>
+    <div class="game card">
+      <div class="game-top">
+        <div class="legend" aria-hidden="true"><span><i class="lg-guess"></i>Your guess</span><span><i class="lg-real"></i>Actual revenue</span><span><i class="lg-avg"></i><em id="gameAvg">Monthly average</em></span></div>
+        <span class="game-progress" id="gameProgress" aria-live="polite"></span>
+      </div>
+      <div class="game-stage">
+        <svg class="game-svg" id="gameSvg" viewBox="0 0 760 340" role="group" aria-label="Your guess for each month's revenue. Drag the bars, or use the arrow keys: left and right to pick a month, up and down to change it."></svg>
+        <div class="game-tip" id="gameTip" hidden></div>
+      </div>
+      <div class="game-foot">
+        <p class="game-hint" id="gameHint">Tip: drag across the chart to paint several months at once.</p>
+        <div class="game-actions">
+          <button class="btn" type="button" id="gameReset">Clear</button>
+          <button class="btn primary" type="button" id="gameReveal" disabled>Reveal the year</button>
+        </div>
+      </div>
+      <div class="game-result" id="gameResult" hidden aria-live="polite"></div>
     </div>
   </section>
 
