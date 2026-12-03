@@ -7,6 +7,7 @@ import { EffectComposer } from './vendor/three/postprocessing/EffectComposer.js'
 import { RenderPass } from './vendor/three/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/three/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './vendor/three/postprocessing/OutputPass.js';
+import { ShaderPass } from './vendor/three/postprocessing/ShaderPass.js';
 
 const SX = 1.25, SZ = 1.75, W = .8, D = 1.0, H = 5.6;
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -61,6 +62,29 @@ export function createHero(opts) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .8, .55, .2);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // Final anti-aliasing pass (FXAA, in display colour space). MSAA only smooths silhouettes; this also smooths
+  // the thin, slanted highlights along the towers' rounded corners, which otherwise show up as tiny stair-steps.
+  const fxaa = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, resolution: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 resolution; varying vec2 vUv;
+      void main() {
+        vec2 px = 1.0 / resolution;
+        vec4 cM = texture2D(tDiffuse, vUv);
+        vec3 L = vec3(0.299, 0.587, 0.114);
+        float nw = dot(texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * px).rgb, L), ne = dot(texture2D(tDiffuse, vUv + vec2(1.0, -1.0) * px).rgb, L);
+        float sw = dot(texture2D(tDiffuse, vUv + vec2(-1.0, 1.0) * px).rgb, L), se = dot(texture2D(tDiffuse, vUv + vec2(1.0, 1.0) * px).rgb, L);
+        float m = dot(cM.rgb, L), lo = min(m, min(min(nw, ne), min(sw, se))), hi = max(m, max(max(nw, ne), max(sw, se)));
+        vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+        float reduce = max((nw + ne + sw + se) * 0.03125, 1.0 / 128.0);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), vec2(-8.0), vec2(8.0)) * px;
+        vec3 a = 0.5 * (texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+        vec3 b = a * 0.5 + 0.25 * (texture2D(tDiffuse, vUv - dir * 0.5).rgb + texture2D(tDiffuse, vUv + dir * 0.5).rgb);
+        float lb = dot(b, L);
+        gl_FragColor = vec4((lb < lo || lb > hi) ? a : b, cM.a);
+      }`,
+  });
+  composer.addPass(fxaa);
 
   /* ---------- Lights ---------- */
   const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x0b1020, .38); scene.add(hemi);
@@ -110,7 +134,7 @@ export function createHero(opts) {
   shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = .004; shadowCatcher.receiveShadow = true; scene.add(shadowCatcher);
 
   /* ---------- Towers ---------- */
-  const geo = column(W, D, .09, 8);
+  const geo = column(W, D, .13, 12); // corners wide enough that their highlight is never a sub-pixel line
   const towers = [], meshes = [];
   const heat = new THREE.Color(), tmp = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   const ramp = a => a.map(([s, c]) => [s, new THREE.Color(c)]);
@@ -124,7 +148,7 @@ export function createHero(opts) {
     // with a clear coat that picks up the studio softboxes as crisp reflections along the rounded edges
     const mat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col.clone(), emissiveIntensity: .2, metalness: 0, roughness: .03, iridescence: .35, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 500],
       transmission: 1, thickness: .9, ior: 1.5, attenuationColor: col.clone(), attenuationDistance: 1.2,
-      clearcoat: 1, clearcoatRoughness: .03, specularIntensity: 1, envMapIntensity: 1.5 });
+      clearcoat: 1, clearcoatRoughness: .07, specularIntensity: 1, envMapIntensity: 1.5 });
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.userData = { i, j }; g.add(mesh);
     const mirror = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .14, depthWrite: false }));
     mirror.position.y = -.004; g.add(mirror);
@@ -141,6 +165,7 @@ export function createHero(opts) {
   const tip = mk('tip3d'); tip.hidden = true;
   const cursor = mk('cur3d'); cursor.innerHTML = '<span></span>'; cursor.hidden = true;
   const v3 = new THREE.Vector3();
+  const camPrev = new Float64Array(16); let camMovedAt = 0, camStill = false;
   // Labels glide at sub-pixel precision while the view moves (whole-pixel steps look like shaking)
   // and snap to whole pixels once they stop, where fractional positions would blur the text.
   // ax/ay pick the anchor point on the label.
@@ -149,7 +174,9 @@ export function createHero(opts) {
     if (!el._w) { el._w = el.offsetWidth; el._h = el.offsetHeight; }
     const vis = !hide && v3.z < 1 && x > -40 && x < w + 40 && y > -40 && y < h + 40;
     const fx = x - el._w * ax, fy = y - el._h * ay + dy;
-    const still = el._fx !== undefined && Math.abs(fx - el._fx) < .03 && Math.abs(fy - el._fy) < .03;
+    // Snap to whole pixels only once the camera has been still for a moment and this label has stopped moving;
+    // deciding per frame from the label's own tiny movement made slow auto-rotate flip between snapped and smooth
+    const still = camStill && el._fx !== undefined && Math.abs(fx - el._fx) < .01 && Math.abs(fy - el._fy) < .01;
     el._fx = fx; el._fy = fy;
     el.style.transform = still ? `translate(${Math.round(fx)}px,${Math.round(fy)}px)` : `translate(${fx.toFixed(2)}px,${fy.toFixed(2)}px)`;
     el.style.opacity = vis ? '' : '0';
@@ -295,6 +322,7 @@ export function createHero(opts) {
   function resize() {
     const w = mount.clientWidth || 1, h = mount.clientHeight || 1;
     renderer.setSize(w, h, false); composer.setSize(w, h);
+    const pr = renderer.getPixelRatio(); fxaa.uniforms.resolution.value.set(Math.round(w * pr), Math.round(h * pr));
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(mount); resize();
@@ -322,6 +350,7 @@ export function createHero(opts) {
     pos.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta)).multiplyScalar(r).add(cam.target);
     camera.position.copy(pos); camera.lookAt(cam.target);
     camera.updateMatrixWorld(); // labels below project with this frame's camera, not the last one (that lag made them trail and wobble)
+    { const e = camera.matrixWorld.elements; let moved = false; for (let k = 0; k < 16; k++) if (Math.abs(e[k] - camPrev[k]) > 1e-6) { moved = true; camPrev[k] = e[k]; } if (moved) camMovedAt = now; camStill = now - camMovedAt > 200; }
     // Towers
     for (const tw of towers) {
       const active = onlyMonthsUpTo == null || tw.i <= onlyMonthsUpTo;
