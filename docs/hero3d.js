@@ -42,8 +42,8 @@ export function createHero(opts) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!snapshot });
   const small = matchMedia('(max-width: 760px)').matches;
   const dpr = devicePixelRatio || 1;
-  // Desktop always renders at 2x (supersampled on standard screens) for clean edges
-  renderer.setPixelRatio(small ? Math.min(Math.max(dpr, 1.5), 2) : 2);
+  // Desktop renders at 2x or the screen's own density, whichever is higher (up to 3x), for clean edges
+  renderer.setPixelRatio(small ? Math.min(Math.max(dpr, 1.5), 2) : Math.min(Math.max(dpr, 2), 3));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -128,6 +128,14 @@ export function createHero(opts) {
   // Is a tower between the camera and this point? (hides labels that would sit on top of a tower)
   const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3();
   const blocked = p => { occDir.copy(p).sub(camera.position); const d = occDir.length(); occRay.set(camera.position, occDir.normalize()); occRay.far = d - .2; return occRay.intersectObjects(meshes, false).length > 0; };
+
+  // The "Drag to explore" pill sits over the scene until the first touch: keep month labels from sliding under it
+  const sceneEl = mount.closest('.scene'), cueEl = sceneEl && sceneEl.querySelector('.scene-cue');
+  const underCue = (el, p, box, w, h) => {
+    if (!box) return false; v3.copy(p).project(camera);
+    const x = (v3.x * .5 + .5) * w, y = (-v3.y * .5 + .5) * h, hw = (el._w || 0) / 2 + 6, hh = (el._h || 0) / 2 + 6;
+    return x + hw > box.l && x - hw < box.r && y + hh > box.t && y - hh < box.b;
+  };
 
   /* ---------- Camera state ---------- */
   const HOME = { theta: .62, phi: 1.04, radius: 20, i: null, j: null, y: 1.5 };
@@ -249,7 +257,7 @@ export function createHero(opts) {
   renderer.setAnimationLoop(now => {
     const raw = now - last, dt = Math.min(.05, raw / 1000); last = now;
     if (!visible || document.hidden) return;
-    if (!snapshot && raw < 250) { perf.sum += raw; if (++perf.n === 90) { const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
+    if (!snapshot && !navigator.webdriver && raw < 250) { perf.sum += raw; if (++perf.n === 90) { const avg = perf.sum / perf.n; perf.sum = perf.n = 0;
       if (avg > 26 && renderer.getPixelRatio() > 1) { const pr = Math.max(1, renderer.getPixelRatio() - .5); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize(); } } }
     // Camera tween / spin
     if (tween) {
@@ -282,7 +290,9 @@ export function createHero(opts) {
     }
     // Labels
     const w = mount.clientWidth, h = mount.clientHeight;
-    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, blocked(p)); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
+    let cueBox = null;
+    if (cueEl && !cueEl.hidden && !sceneEl.classList.contains('touched') && !sceneEl.classList.contains('in-story')) { const m = mount.getBoundingClientRect(), c = cueEl.getBoundingClientRect(); if (c.width) cueBox = { l: c.left - m.left, r: c.right - m.left, t: c.top - m.top, b: c.bottom - m.top }; }
+    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, blocked(p) || underCue(el, p, cueBox, w, h)); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
     if (annotation) { const tw = T(annotation.i, annotation.j); if (tw) { const p = tw.g.position.clone(); p.y = tw.mesh.scale.y + .12; place(ann, p, w, h, .5, 1, -12); } }
     composer.render(dt);
     if (snapshot && ++frames === 6) document.body.dataset.ready = '1';

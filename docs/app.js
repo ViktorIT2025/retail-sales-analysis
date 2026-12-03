@@ -280,7 +280,7 @@ function stopHeroModes() {
 /* ---------- Loading the Three.js scene ---------- */
 function loadHero() {
   if (!HAS_GL) { $('sceneStatus').textContent = 'Static preview · 3D is unavailable in this browser'; $('sceneStatus').hidden = false; document.querySelector('.scene-cue').hidden = true; document.querySelectorAll('.scene-controls,.scene-actions').forEach(e => e.hidden = true); return; }
-  import('./hero3d.js?v=6').then(mod => {
+  import('./hero3d.js?v=7').then(mod => {
     const H = HERO;
     HERO.scene = mod.createHero({
       mount: $('skyline'), overlay: $('sceneOverlay'), months: H.ms, monthLabels: H.ms.map(short), cats: H.cats,
