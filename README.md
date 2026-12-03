@@ -6,7 +6,7 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 
 [![Retail Lens dashboard](docs/images/retail-lens-3d.png)](https://viktorit2025.github.io/retail-sales-analysis/)
 
-**Demo video (30 s, 4K):** [media/retail-lens-demo-4k.mp4](media/retail-lens-demo-4k.mp4): rotating the skyline, the story tour, the skyline game, then the 3D explorer and the Customers charts.
+**Demo video (30 s, 4K):** [watch it here](https://viktorit2025.github.io/retail-sales-analysis/demo.html): rotating the skyline, the story tour, the skyline game, then the 3D explorer and the Customers charts.
 
 ## Data
 
@@ -21,7 +21,7 @@ Retail sales analysis using Python and SQL to explore product performance, custo
 | `customer_patterns.ipynb` | Customer analysis by age group, gender, basket size, price tier and weekday, with statistical tests (Spearman, Kruskal-Wallis, chi-square) to check whether differences are real |
 | `docs/` | The interactive website, **Retail Lens** (published with GitHub Pages) |
 | `analysis/outputs/` | Category and monthly summary tables exported from the notebook |
-| `media/retail-lens-demo-4k.mp4` | A 30-second 4K screen recording of the website |
+| `docs/media/retail-lens-demo-4k.mp4` | A 30-second 4K screen recording of the website, shown on `docs/demo.html` |
 
 ## The website
 

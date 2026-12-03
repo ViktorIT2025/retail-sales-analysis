@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retail Lens | 30-second demo</title>
+<meta name="description" content="A 30-second 4K tour of Retail Lens: the 3D revenue skyline, the story tour, the skyline game, the 3D explorer and the customer charts.">
+<meta name="theme-color" content="#07090f">
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="Retail Lens">
+<meta property="og:title" content="Retail Lens · 30-second demo in 4K">
+<meta property="og:description" content="A quick tour of Retail Lens, an interactive 3D analysis of 1,000 retail transactions by Viktor Kliufinskyi with Diego Delgado.">
+<meta property="og:url" content="https://viktorit2025.github.io/retail-sales-analysis/demo.html">
+<meta property="og:image" content="https://viktorit2025.github.io/retail-sales-analysis/images/demo-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Retail Lens 3D skyline with a play button">
+<meta property="og:video" content="https://viktorit2025.github.io/retail-sales-analysis/media/retail-lens-demo-4k.mp4">
+<meta property="og:video:secure_url" content="https://viktorit2025.github.io/retail-sales-analysis/media/retail-lens-demo-4k.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="3840">
+<meta property="og:video:height" content="2160">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Retail Lens · 30-second demo in 4K">
+<meta name="twitter:image" content="https://viktorit2025.github.io/retail-sales-analysis/images/demo-og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090f'/%3E%3Crect x='6' y='16' width='5' height='10' rx='2' fill='%23338ced'/%3E%3Crect x='13.5' y='8' width='5' height='18' rx='2' fill='%23e76624'/%3E%3Crect x='21' y='12' width='5' height='14' rx='2' fill='%2300a888'/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #07090f; --surface: #0e1320; --border: #1f2738; --text: #eef1f7; --muted: #a1aabb; --accent: #338ced;
+    --font: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: var(--font); color: var(--text); background: radial-gradient(1200px 600px at 75% -10%, #13233f, transparent 70%), var(--bg); -webkit-font-smoothing: antialiased; }
+  .wrap { width: min(1180px, 100% - 32px); margin: 0 auto; padding: 28px 0 56px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 40px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -.01em; }
+  .brand small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+  .eyebrow { display: inline-block; padding: 5px 12px; border-radius: 999px; border: 1px solid #23406b; background: #0d1a2e; color: #8fc1ff; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  h1 { margin: 16px 0 10px; font-size: clamp(30px, 4.6vw, 52px); line-height: 1.05; letter-spacing: -.03em; }
+  h1 span { background: linear-gradient(90deg, #338ced, #6fd3b8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { max-width: 720px; margin: 0 0 28px; color: var(--muted); font-size: 18px; line-height: 1.55; }
+  .player { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: #000; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8), 0 0 0 1px rgba(51, 140, 237, .08); }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); transition: border-color .15s, transform .15s; }
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 10px 30px -10px rgba(51, 140, 237, .7); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .chapters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
+  .chapters button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); transition: border-color .15s; }
+  .chapters button:hover, .chapters button:focus-visible { border-color: var(--accent); }
+  .chapters b { display: block; font-size: 14px; }
+  .chapters span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  footer { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; line-height: 1.6; }
+  footer a { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="./">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0e1320"/><rect x="6" y="16" width="5" height="10" rx="2" fill="#338ced"/><rect x="13.5" y="8" width="5" height="18" rx="2" fill="#e76624"/><rect x="21" y="12" width="5" height="14" rx="2" fill="#00a888"/></svg>
+      <span>Retail Lens<small>3D sales explorer</small></span>
+    </a>
+    <a class="btn" href="./">Open the site</a>
+  </header>
+
+  <main>
+    <span class="eyebrow">30-second demo · 4K</span>
+    <h1>Retail Lens in <span>30 seconds</span></h1>
+    <p class="lede">A quick tour of an interactive 3D analysis of 1,000 retail transactions: the revenue skyline, the guided story, the skyline game, the 3D transaction explorer and the customer charts.</p>
+
+    <div class="player">
+      <video id="demo" controls playsinline preload="metadata" poster="images/demo-poster.jpg" aria-label="Retail Lens demo video">
+        <source src="media/retail-lens-demo-4k.mp4" type="video/mp4">
+        Your browser can't play this video. <a href="media/retail-lens-demo-4k.mp4">Download it</a> instead.
+      </video>
+    </div>
+
+    <ul class="chapters" aria-label="Jump to a part of the video">
+      <li><button type="button" data-t="0"><b>3D skyline</b><span>0:00</span></button></li>
+      <li><button type="button" data-t="5.6"><b>Story tour</b><span>0:06</span></button></li>
+      <li><button type="button" data-t="10.6"><b>Skyline game</b><span>0:11</span></button></li>
+      <li><button type="button" data-t="16"><b>3D explorer</b><span>0:16</span></button></li>
+      <li><button type="button" data-t="23.8"><b>Customer charts</b><span>0:24</span></button></li>
+    </ul>
+
+    <div class="actions">
+      <a class="btn primary" href="./">Explore Retail Lens →</a>
+      <a class="btn" href="https://github.com/ViktorIT2025/retail-sales-analysis">View the code</a>
+      <a class="btn" href="media/retail-lens-demo-4k.mp4" download>Download the video (24 MB)</a>
+    </div>
+  </main>
+
+  <footer>
+    Built by <a href="https://github.com/ViktorIT2025">Viktor Kliufinskyi</a> (project lead) with <a href="https://github.com/diegodelg23">Diego Delgado</a> (customer analysis).
+    Python, SQL, JavaScript, Three.js and Plotly, hosted on GitHub Pages.
+  </footer>
+</div>
+<script>
+  const v = document.getElementById('demo');
+  document.querySelectorAll('.chapters [data-t]').forEach(b => b.addEventListener('click', () => { v.currentTime = +b.dataset.t; v.play(); }));
+</script>
+</body>
+</html>
