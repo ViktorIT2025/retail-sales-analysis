@@ -118,12 +118,25 @@ export function createHero(opts) {
   const tip = mk('tip3d'); tip.hidden = true;
   const cursor = mk('cur3d'); cursor.innerHTML = '<span></span>'; cursor.hidden = true;
   const v3 = new THREE.Vector3();
-  // Labels snap to whole pixels (fractional positions blur text); ax/ay pick the anchor point on the label
+  // Labels glide at sub-pixel precision while the view moves (whole-pixel steps look like shaking)
+  // and snap to whole pixels once they stop, where fractional positions would blur the text.
+  // ax/ay pick the anchor point on the label.
   const place = (el, p, w, h, ax = .5, ay = .5, dy = 0, hide = false) => {
     v3.copy(p).project(camera); const x = (v3.x * .5 + .5) * w, y = (-v3.y * .5 + .5) * h;
     if (!el._w) { el._w = el.offsetWidth; el._h = el.offsetHeight; }
     const vis = !hide && v3.z < 1 && x > -40 && x < w + 40 && y > -40 && y < h + 40;
-    el.style.transform = `translate(${Math.round(x - el._w * ax)}px,${Math.round(y - el._h * ay + dy)}px)`; el.style.opacity = vis ? '' : '0';
+    const fx = x - el._w * ax, fy = y - el._h * ay + dy;
+    const still = el._fx !== undefined && Math.abs(fx - el._fx) < .03 && Math.abs(fy - el._fy) < .03;
+    el._fx = fx; el._fy = fy;
+    el.style.transform = still ? `translate(${Math.round(fx)}px,${Math.round(fy)}px)` : `translate(${fx.toFixed(2)}px,${fy.toFixed(2)}px)`;
+    el.style.opacity = vis ? '' : '0';
+  };
+  // Hide or show a label only after the change holds for a few frames, so labels on a tower's edge don't flicker
+  const steady = (el, hide) => {
+    if (el._hid === undefined) { el._hid = hide; el._n = 0; }
+    else if (hide !== el._hid) { if (++el._n >= 5) { el._hid = hide; el._n = 0; } }
+    else el._n = 0;
+    return el._hid;
   };
   // Is a tower between the camera and this point? (hides labels that would sit on top of a tower)
   const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3();
@@ -272,6 +285,7 @@ export function createHero(opts) {
     const r = cam.radius * aspectFit() * lerp(1, 1.05, fl);
     pos.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta)).multiplyScalar(r).add(cam.target);
     camera.position.copy(pos); camera.lookAt(cam.target);
+    camera.updateMatrixWorld(); // labels below project with this frame's camera, not the last one (that lag made them trail and wobble)
     // Towers
     for (const tw of towers) {
       const active = onlyMonthsUpTo == null || tw.i <= onlyMonthsUpTo;
@@ -292,7 +306,7 @@ export function createHero(opts) {
     const w = mount.clientWidth, h = mount.clientHeight;
     let cueBox = null;
     if (cueEl && !cueEl.hidden && !sceneEl.classList.contains('touched') && !sceneEl.classList.contains('in-story')) { const m = mount.getBoundingClientRect(), c = cueEl.getBoundingClientRect(); if (c.width) cueBox = { l: c.left - m.left, r: c.right - m.left, t: c.top - m.top, b: c.bottom - m.top }; }
-    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, blocked(p) || underCue(el, p, cueBox, w, h)); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
+    mLabels.forEach((el, i) => { const p = base(i, -.8); p.y = .02; place(el, p, w, h, .5, .5, 0, steady(el, blocked(p) || underCue(el, p, cueBox, w, h))); el.classList.toggle('on', !!hl && [...hl].some(k => +k.split(':')[0] === i)); });
     if (annotation) { const tw = T(annotation.i, annotation.j); if (tw) { const p = tw.g.position.clone(); p.y = tw.mesh.scale.y + .12; place(ann, p, w, h, .5, 1, -12); } }
     composer.render(dt);
     if (snapshot && ++frames === 6) document.body.dataset.ready = '1';
